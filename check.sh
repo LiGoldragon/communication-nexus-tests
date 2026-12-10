@@ -1,0 +1,256 @@
+# The round trip of the Communication Nexus, in the build sandbox.
+# A throwaway Tuwunel homeserver, the Nexus pair, and a "living" driven by curl.
+set -euo pipefail
+
+package=${1:?the Communication Nexus package}
+state=$(mktemp -d)
+port=8008
+hs=http://127.0.0.1:$port
+bot_password=botpassword
+
+pids=()
+cleanup() {
+  set +e
+  for pid in "${pids[@]:-}"; do
+    [[ -n $pid ]] && kill "$pid" 2>/dev/null
+  done
+  wait 2>/dev/null
+}
+trap cleanup EXIT
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+# ---------------------------------------------------------------- 1. Tuwunel
+cat > "$state/tuwunel.toml" <<TOML
+[global]
+server_name = "localhost"
+database_path = "$state/db"
+address = ["127.0.0.1"]
+port = $port
+allow_federation = false
+dns_servers = ["127.0.0.1"]
+rocksdb_direct_io = false
+allow_registration = false
+admin_execute = ["users create-user bot $bot_password", "users create-user living livingpassword"]
+admin_execute_errors_ignore = false
+log = "warn"
+TOML
+
+tuwunel -c "$state/tuwunel.toml" > "$state/tuwunel.log" 2>&1 &
+tuwunel_pid=$!
+pids+=("$tuwunel_pid")
+
+ready=""
+for i in $(seq 1 1200); do
+  if curl -sf "$hs/_matrix/client/versions" > /dev/null; then ready=1; break; fi
+  kill -0 "$tuwunel_pid" 2>/dev/null || { echo "tuwunel exited"; cat "$state/tuwunel.log"; exit 1; }
+  sleep 0.1
+done
+[ -n "$ready" ] || { echo "tuwunel never answered"; cat "$state/tuwunel.log"; exit 1; }
+echo "homeserver ready ($i polls)"
+
+# POST/PUT/GET with JSON; prints the body; fails on a non-2xx answer
+api() { # method path token [body]
+  local m=$1 p=$2 t=$3 b=${4:-}
+  local args=(-sS -X "$m" "$hs$p" -H 'Content-Type: application/json' -w '\n%{http_code}')
+  [ -n "$t" ] && args+=(-H "Authorization: Bearer $t")
+  [ -n "$b" ] && args+=(--data-binary "$b")
+  local out code
+  out=$(curl "${args[@]}")
+  code=${out##*$'\n'}; out=${out%$'\n'*}
+  if [ "${code:0:1}" != 2 ]; then echo "HTTP $code on $m $p: $out" >&2; return 1; fi
+  printf '%s' "$out"
+}
+
+login() { # user password device
+  local body r
+  body=$(jq -nc --arg u "$1" --arg p "$2" --arg d "$3" \
+    '{type:"m.login.password",identifier:{type:"m.id.user",user:$u},password:$p,device_id:$d,initial_device_display_name:$d}')
+  for _ in $(seq 1 100); do
+    if r=$(api POST /_matrix/client/v3/login "" "$body" 2>"$state/login.err"); then
+      jq -r .access_token <<<"$r"; return 0
+    fi
+    sleep 0.1
+  done
+  cat "$state/login.err" >&2; cat "$state/tuwunel.log" >&2; return 1
+}
+
+# The bot's own session is the Nexus's, signed in by it; only the living is driven here.
+liv=$(login living livingpassword LIVINGDEVICE)
+echo "logged in: living"
+
+# ------------------------------------------------- 2. the fake gopass and flow
+cat > "$state/gopass" <<GOPASS
+#!$(command -v bash)
+if [ "\$1" = show ] && [ "\$2" = -o ] && [ \$# -eq 3 ]; then
+  printf '%s\n' '$bot_password'
+elif [ "\$1" = show ] && [ \$# -eq 3 ] && [ "\$3" = login ]; then
+  printf '%s\n' '@bot:localhost'
+elif [ "\$1" = show ] && [ \$# -eq 3 ] && [ "\$3" = homeserver ]; then
+  printf '%s\n' '$hs'
+else
+  exit 1
+fi
+GOPASS
+cat > "$state/flow" <<FLOW
+#!$(command -v bash)
+printf '%s\n' "\$1" >> '$state/flow.log'
+printf '%s\n' 'SendAccepted.{ test 1 Queued }'
+FLOW
+chmod +x "$state/gopass" "$state/flow"
+: > "$state/flow.log"
+
+# ------------------------------------------------------------- 3. the pair
+export XDG_RUNTIME_DIR=$state/run
+export HOME=$state/home
+export XDG_CONFIG_HOME=$state/config
+mkdir -p "$XDG_CONFIG_HOME/nexus"
+printf '{ one }\n' > "$XDG_CONFIG_HOME/nexus/communication.datom"
+directory=$XDG_RUNTIME_DIR/nexus/one
+place_state=$HOME/.local/state/nexus/one
+mkdir -p "$directory" "$place_state"
+
+"$package/bin/communication-pair" "{ one $directory $place_state }" > "$state/pair.log" 2>&1 &
+pair_pid=$!
+pids+=("$pair_pid")
+
+for _ in $(seq 1 200); do
+  [[ -S $directory/communication-meta-translator.sock ]] && break
+  kill -0 "$pair_pid" 2>/dev/null || { echo "the pair exited"; cat "$state/pair.log"; exit 1; }
+  sleep 0.05
+done
+[[ -S $directory/communication-meta-translator.sock ]] || fail "no meta socket at $directory"
+echo "pair up"
+
+report_logs() {
+  echo "=== the pair's stderr (daemon and translator) ==="
+  cat "$state/pair.log"
+  echo "=== tuwunel log ==="
+  cat "$state/tuwunel.log"
+}
+trap 'report_logs; cleanup' EXIT
+
+configure() { # datom, such as Credential.«machine»
+  local answer
+  answer=$("$package/bin/communication-meta" "Configure.$1")
+  echo "Configure.$1 -> $answer"
+  [[ $answer == Configured.* ]] || fail "Configure.$1 answered: $answer"
+}
+
+configure 'Credential.«machine»'
+configure "SecretReader.«$state/gopass»"
+configure 'Living.«@living:localhost»'
+configure 'Device.CommunicationNexus'
+configure "FlowProgram.«$state/flow»"
+configure 'Listening.2'
+configure 'CallTimeout.10'
+configure 'Pause.1'
+configure 'Choosing.Everyone'
+configure 'Unthreaded.Some.Faculty.{ Direction System }'
+
+# ------------------------------------------------------- 4. a thread hands it over
+subject='The reset rule'
+text='Is the reset rule ready?'
+answer=$("$package/bin/communication" "Communicate.{ Address.{ Mind communication Opus } «$subject» «$text» }")
+echo "Communicate -> $answer"
+[[ $answer == Communicated.* ]] || fail "Communicate answered: $answer"
+root=${answer#Communicated.}
+root=${root#«}; root=${root%»}
+[[ -n $root ]] || fail "no event id in $answer"
+echo "root event id: $root"
+
+# --------------------------------------------- 5. the living: invite, join, ping
+filter='{"presence":{"types":[]},"account_data":{"types":[]},"room":{"ephemeral":{"types":[]},"account_data":{"types":[]},"state":{"lazy_load_members":true},"timeline":{"limit":50,"types":["m.room.message","m.room.encrypted","m.room.encryption"],"unread_thread_notifications":true}}}'
+fq=$(jq -rn --arg f "$filter" '$f|@uri')
+
+room=""
+since=""
+for _ in $(seq 1 60); do
+  q="filter=$fq&timeout=1000"
+  [ -n "$since" ] && q="$q&since=$since"
+  sync=$(api GET "/_matrix/client/v3/sync?$q" "$liv")
+  since=$(jq -r .next_batch <<<"$sync")
+  room=$(jq -r '.rooms.invite // {} | keys[0] // empty' <<<"$sync")
+  [ -n "$room" ] && break
+done
+[ -n "$room" ] || fail "the living was never invited"
+echo "invited to: $room"
+
+api POST "/_matrix/client/v3/rooms/$room/join" "$liv" '{}' > /dev/null
+echo "living joined"
+
+# The living's counts as of now; the root was posted before he joined, and a
+# Matrix server counts no event from before the join, so this is reported only.
+sync=$(api GET "/_matrix/client/v3/sync?filter=$fq&timeout=0" "$liv")
+echo "unread_notifications after joining, first root (posted before the join): $(jq -c --arg r "$room" '.rooms.join[$r].unread_notifications' <<<"$sync")"
+
+body=$(jq -r --arg r "$room" --arg id "$root" \
+  '.rooms.join[$r].timeline.events[] | select(.event_id==$id) | .content.body' <<<"$sync")
+echo "root body: $body"
+[[ -n $body ]] || fail "the root $root is not in the living's timeline"
+[[ $body == *"$subject"* ]] || fail "the root's body lacks the subject"
+[[ $body == *"$text"* ]] || fail "the root's body lacks the text"
+
+# A root posted while he is in the room pings him.
+answer=$("$package/bin/communication" 'Communicate.{ Address.{ Mind communication Opus } «A second thing» «Does this one ping?» }')
+echo "Communicate -> $answer"
+[[ $answer == Communicated.* ]] || fail "the second Communicate answered: $answer"
+second=${answer#Communicated.}
+highlight=0
+for _ in $(seq 1 20); do
+  sync=$(api GET "/_matrix/client/v3/sync?filter=$fq&timeout=0" "$liv")
+  highlight=$(jq -r --arg r "$room" '.rooms.join[$r].unread_notifications.highlight_count // 0' <<<"$sync")
+  [ "$highlight" -ge 1 ] && break
+  sleep 0.5
+done
+echo "unread_notifications after the second root: $(jq -c --arg r "$room" '.rooms.join[$r].unread_notifications' <<<"$sync")"
+echo "HIGHLIGHT_COUNT=$highlight"
+jq -e --arg r "$room" --arg id "$second" \
+  '.rooms.join[$r].timeline.events[] | select(.event_id==$id and (.content["m.mentions"].user_ids // [] | index("@living:localhost")))' \
+  <<<"$sync" > /dev/null || fail "the second root does not mention the living"
+[ "$highlight" -ge 1 ] || fail "the second root did not ping the living (highlight_count $highlight)"
+
+# ------------------------------------------------------------- 6. the living speaks
+# The hearing's first listen of a room only learns how far the room is, and
+# what is said before it is never delivered: leave it time (Listening is 2 s).
+sleep 6
+
+send() { # txn json
+  api PUT "/_matrix/client/v3/rooms/$room/send/m.room.message/$1" "$liv" "$2" | jq -r .event_id
+}
+t=$(send t1 "$(jq -nc --arg r "$root" '{msgtype:"m.text",body:"Yes, it is ready.","m.mentions":{},"m.relates_to":{rel_type:"m.thread",event_id:$r}}')")
+sleep 1
+p=$(send p1 '{"msgtype":"m.text","body":"A word in no thread.","m.mentions":{}}')
+sleep 1
+y=$(send y1 "$(jq -nc --arg r "$root" '{msgtype:"m.text",body:"Ship it.","m.mentions":{},"m.relates_to":{"m.in_reply_to":{event_id:$r}}}')")
+echo "living sent: thread=$t plain=$p reply=$y"
+
+# ------------------------------------------------- 7. what came back through Flow
+for _ in $(seq 1 60); do
+  [ "$(wc -l < "$state/flow.log")" -ge 3 ] && break
+  sleep 0.5
+done
+sleep 3 # no fourth line may follow
+cat > "$state/expected" <<'EXPECTED'
+Send.{ { Mind communication Opus } Living.{ «The reset rule» «Yes, it is ready.» } }
+Send.{ { Direction System } Living.{ «» «A word in no thread.» } }
+Send.{ { Mind communication Opus } Living.{ «The reset rule» «Ship it.» } }
+EXPECTED
+echo "=== flow.log ==="
+cat "$state/flow.log"
+diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not what the living's three words should have sent"
+echo "flow.log matches"
+
+# ---------------------------------------------- 8. a target the choosing refuses
+configure 'Choosing.Listed.[ Faculty.{ Direction Code } ]'
+answer=$("$package/bin/communication" 'Communicate.{ Address.{ Mind communication Opus } «Another» «Is this let through?» }')
+echo "Communicate -> $answer"
+[[ $answer == 'CommunicateRefused.Unchosen.Address.{ Mind communication Opus }' ]] \
+  || fail "the second Communicate answered: $answer"
+
+# ------------------------------------------------------- 9. the logs hold no secret
+if grep -rqF "$bot_password" "$state/pair.log" "$state/flow.log"; then
+  fail "the bot's password text is in the logs"
+fi
+echo "no password text in the logs"
+echo "ROUND_TRIP_OK highlight_count=$highlight"
