@@ -1,5 +1,9 @@
 # Upgrades
 
+## 0.4.3
+
+On Communication Nexus 0.4.3 (4xv2, srz3): the scenario reads back real Matrix replacements and checks their marked Flow delivery, original recipient, original event and exact multiline replacement text.
+
 ## 0.4.2
 
 On Communication Nexus 0.4.2 (grn0, l5vs): a thread can send an answer to the exact Matrix thread that delivered his words. The round trip checks the two-field Flow Living and reads actual CLI and MCP reply relations from Tuwunel.

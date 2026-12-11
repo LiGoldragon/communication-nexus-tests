@@ -460,6 +460,40 @@ answer=$("$package/bin/communication" 'Communicate.{ { Code Communication } «Al
 echo "Communicate (the outsider gone) -> $answer"
 [[ $answer == Communicated.* ]] || fail "with the outsider gone, Communicate answered: $answer"
 
+# An edit goes to the faculty which actually got the first version. The
+# replacements below contain no thread relation of their own. Read each
+# back as a Matrix event, then compare what Flow received, including all
+# whitespace in the new text (never the outer compatibility fallback).
+edit_and_check() { # txn original thread-root role domain original-subject new-text
+  local txn=$1 original=$2 thread_root=$3 role=$4 domain=$5 subject=$6 new_text=$7
+  local edit_id event
+  edit_id=$(send "$txn" "$(jq -nc --arg original "$original" --arg text "$new_text" \
+    '{msgtype:"m.text",body:"* compatibility fallback","m.new_content":{msgtype:"m.text",body:$text},"m.relates_to":{rel_type:"m.replace",event_id:$original}}')")
+  event=$(api GET "/_matrix/client/v3/rooms/$room/event/$edit_id" "$liv")
+  jq -e --arg id "$edit_id" --arg original "$original" --arg text "$new_text" \
+    '.sender=="@living:localhost" and .event_id==$id and .type=="m.room.message" and
+     .content["m.relates_to"]=={rel_type:"m.replace",event_id:$original} and
+     .content["m.new_content"].body==$text and .content.body!=$text' \
+    <<<"$event" > /dev/null || fail "Matrix did not retain the expected replacement: $edit_id"
+  printf 'Send.{ { %s %s } Living.{ «MatrixEdit.{ { %s %s %s } «%s» }» «%s» } }\n' \
+    "$role" "$domain" "$room" "$thread_root" "$original" "$subject" "$new_text" >> "$state/expected"
+  for _ in $(seq 1 60); do
+    cmp -s "$state/expected" "$state/flow.log" && break
+    sleep 0.5
+  done
+  diff -u "$state/expected" "$state/flow.log" || fail "edit did not reach the original recipient with its complete new text"
+  echo "Matrix edit $edit_id of $original reached its original faculty $role $domain"
+}
+
+# The original unthreaded message ($p) was admitted to Direction System.
+# Make a recomputation of today's unthreaded route observably wrong.
+configure 'Unthreaded.Some.{ Code Communication }'
+edit_and_check e1 "$t" "$root" Code Communication 'The reset rule' \
+  $'Yes, with one change.\nPlease keep  both spaces.'
+edit_and_check e2 "$p" "$p" Direction System '' \
+  $'A corrected timeline message.\nIts second line stays.'
+configure 'Unthreaded.Some.{ Direction System }'
+
 # ---------------------------------------------- 8. a target the choosing refuses
 configure 'Choosing.Listed.[ { Direction Code } ]'
 answer=$("$package/bin/communication" 'Communicate.{ { Code Communication } «Another» «Is this let through?» }')

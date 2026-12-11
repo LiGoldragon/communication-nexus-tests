@@ -53,5 +53,10 @@ living, driven by curl. It proves:
     from the room: the sender is the machine, the relation is `m.thread`, and both the
     canonical root and `m.in_reply_to.event_id` match the incoming event's context.
 
+12. An edit to a threaded message and one to a timeline message are read back from
+    the homeserver. Flow must receive each complete replacement, identified as an
+    edit of the original and addressed to the faculty which received the first
+    version, even after the unthreaded faculty changes.
+
 The Nexus is the flake input `communication-nexus`; the check uses its
 `packages.x86_64-linux.default`.
