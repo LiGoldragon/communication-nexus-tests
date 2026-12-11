@@ -1,5 +1,11 @@
 # Upgrades
 
+## 0.5.0 (candidate)
+
+On Communication Nexus 595d06b (rs0z, ren0): both test pairs use the packaged
+mautrix-go program with an 8388608-byte output limit. The new matrix-wire
+check exercises the process interface separately from the Tuwunel round trip.
+
 ## 0.4.7
 
 On Communication Nexus 0.4.7 (6bc7b67; apyz): file threads omit a complete

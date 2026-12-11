@@ -1,8 +1,7 @@
 # Communication Nexus tests
 
 The round trip of the [Communication Nexus](https://github.com/LiGoldragon/communication-nexus),
-proved in one Nix check, `checks.x86_64-linux.round-trip`, inside the build
-sandbox:
+proved by `checks.x86_64-linux.round-trip` inside the build sandbox:
 
 ```sh
 nix build --no-link -L .#checks.x86_64-linux.round-trip
@@ -75,3 +74,13 @@ living, driven by curl. It proves:
 
 The Nexus is the flake input `communication-nexus`; the check uses its
 `packages.x86_64-linux.default`.
+
+## Matrix process wire
+
+`checks.x86_64-linux.matrix-wire` runs the packaged `communication-matrix` as
+a fresh process per call against a loopback HTTP fixture. It exercises all eight
+verbs: credentials and requests on stdin, Matrix payloads on the correct HTTP
+endpoints, extension fields untouched in state/sync/event, and distinct
+transaction IDs for separate sends. HTTP refusals, malformed successes and
+truncated responses must give the three distinct failure answers. Neither test
+contacts production.

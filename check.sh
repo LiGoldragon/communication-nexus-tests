@@ -151,7 +151,12 @@ configure 'CallTimeout.60'
 configure 'Pause.1'
 configure 'Choosing.Everyone'
 configure 'Unthreaded.Some.{ Direction System }'
-configure "Renderer.{ «$package/bin/communication-render» [ «{ default white 2 16 }» ] }"
+matrix_settings=(
+  "Renderer.{ «$package/bin/communication-render» [ «{ default white 2 16 }» ] }"
+  "MatrixClient.«$package/bin/communication-matrix»"
+  'OutputLimit.8388608'
+)
+for setting in "${matrix_settings[@]}"; do configure "$setting"; done
 
 # ------------------------------------------------------- 4. a thread hands it over
 subject='The reset rule'
@@ -555,7 +560,7 @@ two() { # client datom
 for setting in 'Credential.AccessToken.«token»' "SecretReader.«$state/gopass»" \
   'Living.«@living:localhost»' 'Device.CommunicationNexus' "FlowProgram.«$state/flow»" \
   'Listening.2' 'CallTimeout.10' 'Pause.1' 'Choosing.Everyone' 'Unthreaded.None' \
-  "Renderer.{ «$package/bin/communication-render» [ «{ default white 2 16 }» ] }"; do
+  "${matrix_settings[@]}"; do
   answer=$(two communication-meta "Configure.$setting")
   echo "two: Configure.$setting -> $answer"
   [[ $answer == Configured.* ]] || fail "two: Configure.$setting answered: $answer"
