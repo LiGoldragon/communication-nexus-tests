@@ -1,8 +1,8 @@
 # Upgrades
 
-## 0.5.0 (candidate)
+## 0.5.0
 
-On Communication Nexus 595d06b (rs0z, ren0): both test pairs use the packaged
+On Communication Nexus ea362c3 (rs0z, ren0): both test pairs use the packaged
 mautrix-go program with an 8388608-byte output limit. The new matrix-wire
 check exercises the process interface separately from the Tuwunel round trip.
 
