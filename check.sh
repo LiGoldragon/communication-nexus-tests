@@ -5,6 +5,7 @@
 set -euo pipefail
 
 package=${1:?the Communication Nexus package}
+database=${3:?the throwaway homeserver database directory}
 state=$(mktemp -d)
 port=8008
 hs=http://127.0.0.1:$port
@@ -26,7 +27,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 cat > "$state/tuwunel.toml" <<TOML
 [global]
 server_name = "localhost"
-database_path = "$state/db"
+database_path = "$database"
 address = ["127.0.0.1"]
 port = $port
 allow_federation = false

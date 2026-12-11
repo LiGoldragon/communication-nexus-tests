@@ -71,17 +71,17 @@
         "ethos": "ethos"
       },
       "locked": {
-        "lastModified": 1796996834,
-        "narHash": "sha256-voOK/iSuTx3CmR7eetbl50qXNdyoB1nNzqpYlWF4JhY=",
+        "lastModified": 1796998434,
+        "narHash": "sha256-25icsmxbFPhGB4PVPfJuwUwAw6HGGsQFlUr5NrCkoWs=",
         "owner": "LiGoldragon",
         "repo": "communication-nexus",
-        "rev": "0d9ca9fd8b9b9c46ea18cda7f4a1954d0988f3ee",
+        "rev": "bd4c7fcfc0e6cb40515e16c12447cf7144e4ae3a",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "communication-nexus",
-        "rev": "0d9ca9fd8b9b9c46ea18cda7f4a1954d0988f3ee",
+        "rev": "bd4c7fcfc0e6cb40515e16c12447cf7144e4ae3a",
         "type": "github"
       }
     },
@@ -130,17 +130,17 @@
         "protos": "protos_2"
       },
       "locked": {
-        "lastModified": 1796994186,
-        "narHash": "sha256-l7ygpFgcAmN64kqImw9nmXRVcWOGCw7wytsZeoclauk=",
+        "lastModified": 1796991796,
+        "narHash": "sha256-Z0C+yqeohoRsqFD/Ory1WfStSJGe9OQTUMSUH6AQarw=",
         "ref": "refs/heads/main",
-        "rev": "f7c5925d594e424126fdd999a4c3e02fd92c9671",
-        "revCount": 205,
+        "rev": "ab7a180db70193a0e6cd0a6e4467b49aab977e74",
+        "revCount": 204,
         "type": "git",
         "url": "https://github.com/LiGoldragon/ethos-zero"
       },
       "original": {
         "ref": "refs/heads/main",
-        "rev": "f7c5925d594e424126fdd999a4c3e02fd92c9671",
+        "rev": "ab7a180db70193a0e6cd0a6e4467b49aab977e74",
         "type": "git",
         "url": "https://github.com/LiGoldragon/ethos-zero"
       }

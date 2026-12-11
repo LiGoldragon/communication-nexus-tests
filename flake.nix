@@ -1,7 +1,7 @@
 {
   description = "The round trip of the Communication Nexus, proved against a throwaway Matrix homeserver.";
   inputs.base.url = "github:LiGoldragon/build-base";
-  inputs.communication-nexus.url = "github:LiGoldragon/communication-nexus/0d9ca9fd8b9b9c46ea18cda7f4a1954d0988f3ee";
+  inputs.communication-nexus.url = "github:LiGoldragon/communication-nexus/bd4c7fcfc0e6cb40515e16c12447cf7144e4ae3a";
   outputs =
     { self, base, communication-nexus }:
     let
@@ -16,7 +16,9 @@
       checks.x86_64-linux.round-trip = pkgs.runCommand "communication-nexus-round-trip" {
         nativeBuildInputs = [ pkgs.matrix-tuwunel pkgs.curl pkgs.jq pkgs.coreutils pkgs.gnugrep pkgs.diffutils pkgs.bash ];
       } ''
-        bash ${./check.sh} ${nexus} ${./file-posting.sh}
+        # Disposable database files only; the executable fixtures stay in the build directory.
+        database=$(mktemp -d -p /dev/shm)
+        bash ${./check.sh} ${nexus} ${./file-posting.sh} "$database"
         touch $out
       '';
     };

@@ -1,6 +1,15 @@
 # Upgrades
 
-## 0.5.2
+## 0.5.3
+
+The round trip and Matrix wire check run against Communication Nexus
+`bd4c7fc` (fyy5, kbba), on the same Ethos Zero 41.0.0 as the Signal
+cohort. The throwaway Tuwunel database lives on the Nix sandbox's tmpfs:
+under disk contention the earlier fixture timed out before the homeserver
+answered its first request. The homeserver, its startup deadline, executable
+fixtures and Matrix assertions are unchanged.
+
+## 0.5.2 (branch-only candidate)
 
 The Tuwunel round trip and Matrix wire check now run against Communication
 Nexus `0d9ca9f` (fyy5). The daemon and translator use the generated
