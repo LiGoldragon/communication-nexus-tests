@@ -191,9 +191,24 @@ echo "root body: $body"
 [[ $body == *"$subject"* ]] || fail "the root's body lacks the subject"
 [[ $body == *"$text"* ]] || fail "the root's body lacks the text"
 
-# A root posted while he is in the room pings him.
-answer=$("$package/bin/communication" 'Communicate.{ { Code Communication } «A second thing» «Does this one ping?» }')
-echo "Communicate -> $answer"
+# A root posted while he is in the room pings him. This one is handed over
+# through the MCP, as a thread without a shell hands it: its texts are the
+# one datom it is started with, and its tool carries the request datom.
+tool='{ communicate «Hand the living something through the Communication Nexus.» «One Communication Nexus Input datom.» }'
+calls=$(jq -nc --arg r 'Communicate.{ { Code Communication } «A second thing» «Does this one ping?» }' \
+  '{jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-06-18",capabilities:{},clientInfo:{name:"check",version:"0"}}},
+   {jsonrpc:"2.0",method:"notifications/initialized"},
+   {jsonrpc:"2.0",id:2,method:"tools/list"},
+   {jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"communicate",arguments:{request:$r}}}')
+mcp=$(printf '%s\n' "$calls" | "$package/bin/communication-mcp" "$tool")
+echo "=== the MCP's answers ==="
+echo "$mcp"
+[ "$(wc -l <<<"$mcp")" -eq 3 ] || fail "the MCP did not answer its three requests alone"
+jq -e 'select(.id==2) | .result.tools[0] | .name=="communicate" and .description=="Hand the living something through the Communication Nexus." and .inputSchema.properties.request.description=="One Communication Nexus Input datom."' \
+  <<<"$mcp" > /dev/null || fail "the MCP does not list its tool with the texts it was started with"
+jq -e 'select(.id==3) | .result.isError==false' <<<"$mcp" > /dev/null || fail "the MCP's call is an error"
+answer=$(jq -r 'select(.id==3) | .result.content[0].text' <<<"$mcp")
+echo "Communicate through the MCP -> $answer"
 [[ $answer == Communicated.* ]] || fail "the second Communicate answered: $answer"
 second=${answer#Communicated.}
 highlight=0
@@ -223,22 +238,24 @@ sleep 1
 p=$(send p1 '{"msgtype":"m.text","body":"A word in no thread.","m.mentions":{}}')
 sleep 1
 y=$(send y1 "$(jq -nc --arg r "$root" '{msgtype:"m.text",body:"Ship it.","m.mentions":{},"m.relates_to":{"m.in_reply_to":{event_id:$r}}}')")
-echo "living sent: thread=$t plain=$p reply=$y"
+m=$(send m1 "$(jq -nc --arg r "$second" '{msgtype:"m.text",body:"This one came through the MCP.","m.mentions":{},"m.relates_to":{rel_type:"m.thread",event_id:$r}}')")
+echo "living sent: thread=$t plain=$p reply=$y second-thread=$m"
 
 # ------------------------------------------------- 7. what came back through Flow
 for _ in $(seq 1 60); do
-  [ "$(wc -l < "$state/flow.log")" -ge 3 ] && break
+  [ "$(wc -l < "$state/flow.log")" -ge 4 ] && break
   sleep 0.5
 done
-sleep 3 # no fourth line may follow
+sleep 3 # no fifth line may follow
 cat > "$state/expected" <<'EXPECTED'
 Send.{ { Code Communication } Living.{ «The reset rule» «Yes, it is ready.» } }
 Send.{ { Direction System } Living.{ «» «A word in no thread.» } }
 Send.{ { Code Communication } Living.{ «The reset rule» «Ship it.» } }
+Send.{ { Code Communication } Living.{ «A second thing» «This one came through the MCP.» } }
 EXPECTED
 echo "=== flow.log ==="
 cat "$state/flow.log"
-diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not what the living's three words should have sent"
+diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not what the living's four words should have sent"
 echo "flow.log matches"
 
 # ---------------------------------------------- 8. a target the choosing refuses
@@ -246,7 +263,7 @@ configure 'Choosing.Listed.[ { Direction Code } ]'
 answer=$("$package/bin/communication" 'Communicate.{ { Code Communication } «Another» «Is this let through?» }')
 echo "Communicate -> $answer"
 [[ $answer == 'CommunicateRefused.Unchosen.{ Code Communication }' ]] \
-  || fail "the second Communicate answered: $answer"
+  || fail "the unchosen Communicate answered: $answer"
 
 # ------------------------------------------------------- 9. the logs hold no secret
 if grep -rqF "$bot_password" "$state/pair.log" "$state/flow.log"; then

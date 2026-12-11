@@ -17,10 +17,14 @@ living, driven by curl. It proves:
 2. `Communicate.{ { Code Communication } «The reset rule» «…» }` answers `Communicated.<event id>`.
 3. The living is invited to the room, joins, and the root pings him
    (`unread_notifications.highlight_count >= 1`); the root's body holds the subject and the text.
+   The second root is handed over through `communication-mcp`, as a thread without a shell
+   hands it: the server lists its one tool with the texts it was started with, and its call
+   answers `Communicated.<event id>`.
 4. His words come back through the Flow program, exactly:
    - a reply in the Matrix thread of the root reaches the thread that asked, with its subject;
    - a reply (`m.in_reply_to`) to the root does the same;
-   - a message in no thread reaches the configured `Unthreaded` faculty with an empty subject.
+   - a message in no thread reaches the configured `Unthreaded` faculty with an empty subject;
+   - a reply in the thread of the root handed over through the MCP comes back the same way.
 5. A faculty the configured `Choosing` does not let through is answered `CommunicateRefused.Unchosen.…`.
 6. The logs of the daemon and the translator hold no password text.
 
