@@ -146,12 +146,12 @@ configure 'Listening.2'
 configure 'CallTimeout.10'
 configure 'Pause.1'
 configure 'Choosing.Everyone'
-configure 'Unthreaded.Some.Faculty.{ Direction System }'
+configure 'Unthreaded.Some.{ Direction System }'
 
 # ------------------------------------------------------- 4. a thread hands it over
 subject='The reset rule'
 text='Is the reset rule ready?'
-answer=$("$package/bin/communication" "Communicate.{ Address.{ Mind communication Opus } «$subject» «$text» }")
+answer=$("$package/bin/communication" "Communicate.{ { Code Communication } «$subject» «$text» }")
 echo "Communicate -> $answer"
 [[ $answer == Communicated.* ]] || fail "Communicate answered: $answer"
 root=${answer#Communicated.}
@@ -192,7 +192,7 @@ echo "root body: $body"
 [[ $body == *"$text"* ]] || fail "the root's body lacks the text"
 
 # A root posted while he is in the room pings him.
-answer=$("$package/bin/communication" 'Communicate.{ Address.{ Mind communication Opus } «A second thing» «Does this one ping?» }')
+answer=$("$package/bin/communication" 'Communicate.{ { Code Communication } «A second thing» «Does this one ping?» }')
 echo "Communicate -> $answer"
 [[ $answer == Communicated.* ]] || fail "the second Communicate answered: $answer"
 second=${answer#Communicated.}
@@ -232,9 +232,9 @@ for _ in $(seq 1 60); do
 done
 sleep 3 # no fourth line may follow
 cat > "$state/expected" <<'EXPECTED'
-Send.{ { Mind communication Opus } Living.{ «The reset rule» «Yes, it is ready.» } }
+Send.{ { Code Communication } Living.{ «The reset rule» «Yes, it is ready.» } }
 Send.{ { Direction System } Living.{ «» «A word in no thread.» } }
-Send.{ { Mind communication Opus } Living.{ «The reset rule» «Ship it.» } }
+Send.{ { Code Communication } Living.{ «The reset rule» «Ship it.» } }
 EXPECTED
 echo "=== flow.log ==="
 cat "$state/flow.log"
@@ -242,10 +242,10 @@ diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not what the li
 echo "flow.log matches"
 
 # ---------------------------------------------- 8. a target the choosing refuses
-configure 'Choosing.Listed.[ Faculty.{ Direction Code } ]'
-answer=$("$package/bin/communication" 'Communicate.{ Address.{ Mind communication Opus } «Another» «Is this let through?» }')
+configure 'Choosing.Listed.[ { Direction Code } ]'
+answer=$("$package/bin/communication" 'Communicate.{ { Code Communication } «Another» «Is this let through?» }')
 echo "Communicate -> $answer"
-[[ $answer == 'CommunicateRefused.Unchosen.Address.{ Mind communication Opus }' ]] \
+[[ $answer == 'CommunicateRefused.Unchosen.{ Code Communication }' ]] \
   || fail "the second Communicate answered: $answer"
 
 # ------------------------------------------------------- 9. the logs hold no secret

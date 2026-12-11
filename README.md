@@ -14,14 +14,14 @@ The check runs a throwaway Matrix homeserver (Tuwunel), the Nexus pair
 living, driven by curl. It proves:
 
 1. The Nexus is configured one value at a time on the meta socket; every answer is `Configured.…`.
-2. `Communicate.{ Address.{ Mind communication Opus } «The reset rule» «…» }` answers `Communicated.<event id>`.
+2. `Communicate.{ { Code Communication } «The reset rule» «…» }` answers `Communicated.<event id>`.
 3. The living is invited to the room, joins, and the root pings him
    (`unread_notifications.highlight_count >= 1`); the root's body holds the subject and the text.
 4. His words come back through the Flow program, exactly:
    - a reply in the Matrix thread of the root reaches the thread that asked, with its subject;
    - a reply (`m.in_reply_to`) to the root does the same;
-   - a message in no thread reaches the configured `Unthreaded` target with an empty subject.
-5. A target the configured `Choosing` does not let through is answered `CommunicateRefused.Unchosen.…`.
+   - a message in no thread reaches the configured `Unthreaded` faculty with an empty subject.
+5. A faculty the configured `Choosing` does not let through is answered `CommunicateRefused.Unchosen.…`.
 6. The logs of the daemon and the translator hold no password text.
 
 The Nexus is the flake input `communication-nexus`; the check uses its
