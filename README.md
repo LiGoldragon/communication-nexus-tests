@@ -10,7 +10,7 @@ nix build --no-link -L .#checks.x86_64-linux.round-trip
 
 The check runs a throwaway Matrix homeserver (Tuwunel), the Nexus pair
 (`communication-pair`: the daemon and the translator), a fake secret reader
-`gopass`, a fake Flow program `flow` that records its one argument, and the
+`gopass` keeping a password entry and an access-token entry, a fake Flow program `flow` that records its one argument, and the
 living, driven by curl. It proves:
 
 1. The Nexus is configured one value at a time on the meta socket; every answer is `Configured.…`.
@@ -27,6 +27,9 @@ living, driven by curl. It proves:
    - a reply in the thread of the root handed over through the MCP comes back the same way.
 5. A faculty the configured `Choosing` does not let through is answered `CommunicateRefused.Unchosen.…`.
 6. The logs of the daemon and the translator hold no password text.
+7. A second pair, at a place of its own, configured `Credential.AccessToken.«token»`, signs
+   in with an access token of the bot's whose entry holds no password: its root reaches the
+   living as the bot's post, in a room of its own, and no log holds the token.
 
 The Nexus is the flake input `communication-nexus`; the check uses its
 `packages.x86_64-linux.default`.

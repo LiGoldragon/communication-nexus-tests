@@ -1,5 +1,7 @@
 # The round trip of the Communication Nexus, in the build sandbox.
 # A throwaway Tuwunel homeserver, the Nexus pair, and a "living" driven by curl.
+# The pair signs in with the bot's password; a second pair, at a place of its
+# own, signs in with an access token of the bot's.
 set -euo pipefail
 
 package=${1:?the Communication Nexus package}
@@ -80,17 +82,17 @@ liv=$(login living livingpassword LIVINGDEVICE)
 echo "logged in: living"
 
 # ------------------------------------------------- 2. the fake gopass and flow
+# The entry `machine` keeps the bot's password, the entry `token` an access
+# token of the bot's (written in step 10) and no login.
 cat > "$state/gopass" <<GOPASS
 #!$(command -v bash)
-if [ "\$1" = show ] && [ "\$2" = -o ] && [ \$# -eq 3 ]; then
-  printf '%s\n' '$bot_password'
-elif [ "\$1" = show ] && [ \$# -eq 3 ] && [ "\$3" = login ]; then
-  printf '%s\n' '@bot:localhost'
-elif [ "\$1" = show ] && [ \$# -eq 3 ] && [ "\$3" = homeserver ]; then
-  printf '%s\n' '$hs'
-else
-  exit 1
-fi
+case "\$*" in
+  'show -o machine') printf '%s\n' '$bot_password' ;;
+  'show machine login') printf '%s\n' '@bot:localhost' ;;
+  'show machine homeserver' | 'show token homeserver') printf '%s\n' '$hs' ;;
+  'show -o token') cat '$state/token' ;;
+  *) exit 1 ;;
+esac
 GOPASS
 cat > "$state/flow" <<FLOW
 #!$(command -v bash)
@@ -130,14 +132,14 @@ report_logs() {
 }
 trap 'report_logs; cleanup' EXIT
 
-configure() { # datom, such as Credential.«machine»
+configure() { # datom, such as Credential.Password.«machine»
   local answer
   answer=$("$package/bin/communication-meta" "Configure.$1")
   echo "Configure.$1 -> $answer"
   [[ $answer == Configured.* ]] || fail "Configure.$1 answered: $answer"
 }
 
-configure 'Credential.«machine»'
+configure 'Credential.Password.«machine»'
 configure "SecretReader.«$state/gopass»"
 configure 'Living.«@living:localhost»'
 configure 'Device.CommunicationNexus'
@@ -270,4 +272,67 @@ if grep -rqF "$bot_password" "$state/pair.log" "$state/flow.log"; then
   fail "the bot's password text is in the logs"
 fi
 echo "no password text in the logs"
+
+# --------------------------------------- 10. a pair signed in with an access token
+# A second place with its own store and its own clients' configuration. Its
+# credential is an access token of the bot's, made by a login of the check's
+# own: the entry holds no password, so only the token signs it in, and the
+# homeserver names the account it belongs to.
+bot_token=$(login bot "$bot_password" TOKENDEVICE)
+printf '%s\n' "$bot_token" > "$state/token"
+config_two=$state/config-two
+mkdir -p "$config_two/nexus"
+printf '{ two }\n' > "$config_two/nexus/communication.datom"
+directory_two=$XDG_RUNTIME_DIR/nexus/two
+place_state_two=$HOME/.local/state/nexus/two
+mkdir -p "$directory_two" "$place_state_two"
+
+"$package/bin/communication-pair" "{ two $directory_two $place_state_two }" > "$state/pair-two.log" 2>&1 &
+pair_two_pid=$!
+pids+=("$pair_two_pid")
+for _ in $(seq 1 200); do
+  [[ -S $directory_two/communication-meta-translator.sock ]] && break
+  kill -0 "$pair_two_pid" 2>/dev/null || { echo "the second pair exited"; cat "$state/pair-two.log"; exit 1; }
+  sleep 0.05
+done
+[[ -S $directory_two/communication-meta-translator.sock ]] || fail "no meta socket at $directory_two"
+echo "second pair up"
+trap 'report_logs; echo "=== the second pair ==="; cat "$state/pair-two.log"; cleanup' EXIT
+
+two() { # client datom
+  XDG_CONFIG_HOME=$config_two "$package/bin/$1" "$2"
+}
+for setting in 'Credential.AccessToken.«token»' "SecretReader.«$state/gopass»" \
+  'Living.«@living:localhost»' 'Device.CommunicationNexus' "FlowProgram.«$state/flow»" \
+  'Listening.2' 'CallTimeout.10' 'Pause.1' 'Choosing.Everyone' 'Unthreaded.None'; do
+  answer=$(two communication-meta "Configure.$setting")
+  echo "two: Configure.$setting -> $answer"
+  [[ $answer == Configured.* ]] || fail "two: Configure.$setting answered: $answer"
+done
+
+answer=$(two communication 'Communicate.{ { Code Communication } «A token» «Signed in with an access token?» }')
+echo "two: Communicate -> $answer"
+[[ $answer == Communicated.* ]] || fail "the token's Communicate answered: $answer"
+token_root=${answer#Communicated.}
+token_root=${token_root#«}; token_root=${token_root%»}
+
+room_two=""
+for _ in $(seq 1 60); do
+  sync=$(api GET "/_matrix/client/v3/sync?filter=$fq&timeout=1000" "$liv")
+  room_two=$(jq -r '.rooms.invite // {} | keys[0] // empty' <<<"$sync")
+  [ -n "$room_two" ] && break
+done
+[ -n "$room_two" ] || fail "the token's pair never invited the living"
+[ "$room_two" != "$room" ] || fail "the token's pair invited to the first pair's room"
+api POST "/_matrix/client/v3/rooms/$room_two/join" "$liv" '{}' > /dev/null
+sync=$(api GET "/_matrix/client/v3/sync?filter=$fq&timeout=0" "$liv")
+posted=$(jq -c --arg r "$room_two" --arg id "$token_root" \
+  '.rooms.join[$r].timeline.events[] | select(.event_id==$id) | {sender, body: .content.body}' <<<"$sync")
+echo "the token's root: $posted"
+jq -e '.sender=="@bot:localhost" and (.body | contains("Signed in with an access token?"))' \
+  <<<"$posted" > /dev/null || fail "the token's root is not the bot's post of the text"
+if grep -rqF "$bot_token" "$state/pair.log" "$state/pair-two.log" "$state/flow.log"; then
+  fail "the bot's access token is in the logs"
+fi
+echo "no token text in the logs"
 echo "ROUND_TRIP_OK highlight_count=$highlight"

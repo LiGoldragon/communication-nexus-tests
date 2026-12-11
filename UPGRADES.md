@@ -1,5 +1,12 @@
 # Upgrades
 
+## 0.3.0
+
+On Communication Nexus 0.3.0 (22a2968): the first pair is configured
+`Credential.Password.«machine»`, and a second pair at its own place signs in
+with `Credential.AccessToken.«token»`, an access token of the bot's whose
+entry holds no password (ifb9).
+
 ## 0.2.1
 
 On Communication Nexus 0.2.1 (f7a088d): the second thing communicated is
