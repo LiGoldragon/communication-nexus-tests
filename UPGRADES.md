@@ -1,5 +1,10 @@
 # Upgrades
 
+## 0.5.1
+
+The Matrix wire and Tuwunel round trip now run against Communication Nexus
+7ae57d3 (vtdy), which uses the stale-socket reopen fix. The scenarios are unchanged.
+
 ## 0.5.0
 
 On Communication Nexus ea362c3 (rs0z, ren0): both test pairs use the packaged
