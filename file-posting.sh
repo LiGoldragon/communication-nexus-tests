@@ -112,12 +112,11 @@ words='Both pictures are in place.'
 reply=$(send file-reply "$(jq -nc --arg root "$file_root" --arg last "$file_last" --arg words "$words" \
   '{msgtype:"m.text",body:$words,"m.mentions":{},"m.relates_to":{
     rel_type:"m.thread",event_id:$root,"m.in_reply_to":{event_id:$last}}}')")
-printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' \
-  "$room" "$file_root" "$reply" "$file_subject" "$words" >> "$state/expected"
 for _ in $(seq 1 60); do
-  cmp -s "$state/expected" "$state/flow.log" && break
+  [[ $(wc -l < "$state/flow.log") -gt $(wc -l < "$state/expected") ]] && break
   sleep 0.5
 done
+flow_message Code Communication "$file_subject" "$words" > /dev/null
 diff -u "$state/expected" "$state/flow.log" || fail "the reply did not return through the file thread"
 
 # Fail on the *last* image: even the valid prefix must not appear in Matrix.

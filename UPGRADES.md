@@ -1,5 +1,12 @@
 # Upgrades
 
+## 0.6.0
+
+The Tuwunel scenario checks short references in Flow, stable references for
+edits, exact Matrix targets for replies made with incoming references and
+root, file and reply receipts, and no posts from ambiguous or invalid
+references. The Matrix process wire check remains unchanged.
+
 ## 0.5.1
 
 The Matrix wire and Tuwunel round trip now run against Communication Nexus

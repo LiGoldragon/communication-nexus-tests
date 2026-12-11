@@ -48,12 +48,13 @@ living, driven by curl. It proves:
     alone, the room of the living before gains nothing, and its word in its own thread reaches
     Flow as the living's.
 
-11. The Flow context identifies the room, original Matrix thread root and his individual
-    event without changing his words. A reply via each of the CLI and MCP is read back
-    from the room: the sender is the machine, the relation is `m.thread`, both the
-    canonical root and `m.in_reply_to.event_id` match the incoming event's context, the
-    reply is marked `is_falling_back: true` so a client with threads draws no quote, and
-    the body is the text alone, with no heading.
+11. Flow exposes only short references and does not alter his words. The
+    scenario reuses an incoming reference, an MCP root receipt, a reply
+    receipt and a file receipt. An independent Tuwunel readback checks the
+    exact canonical root and `m.in_reply_to.event_id` of every reply. The
+    common prefix of two issued references, a truncated handle and a raw
+    Matrix ID all fail before any post. The exact-ID CLI and MCP operations
+    are also read back: sender, canonical root, reply fallback and body.
 
 12. An edit to a threaded message and one to a timeline message are read back from
     the homeserver. Flow must receive each complete replacement, identified as an

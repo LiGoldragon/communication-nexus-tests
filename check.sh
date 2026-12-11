@@ -303,16 +303,30 @@ for _ in $(seq 1 60); do
   sleep 0.5
 done
 sleep 3 # no fifth line may follow
-{
-  printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room" "$root" "$t" 'The reset rule' 'Yes, it is ready.'
-  printf 'Send.{ { Direction System } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room" "$p" "$p" '' 'A word in no thread.'
-  printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room" "$root" "$y" 'The reset rule' 'Ship it.'
-  printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room" "$second" "$m" 'A second thing' 'This one came through the MCP.'
-} > "$state/expected"
+# The captured Flow datom supplies a short reference. Reconstruct the
+# expected line independently, including recipient, exact text and subject.
+flow_message() { # role domain subject text
+  local line fields ref
+  line=$(( $(wc -l < "$state/expected") + 1 ))
+  fields=$(sed -n "${line}p" "$state/flow.log")
+  ref=$(sed -nE 's/^Send\.\{ .* Living\.\{ «MatrixMessage\.\{ (m[0-9a-f]{8}) .*$/\1/p' <<<"$fields")
+  [[ -n $ref ]] || fail "no short message reference on Flow line $line: $fields"
+  printf 'Send.{ { %s %s } Living.{ «MatrixMessage.{ %s «%s» }» «%s» } }\n' \
+    "$1" "$2" "$ref" "$3" "$4" >> "$state/expected"
+  printf '%s' "$ref"
+}
+: > "$state/expected"
+thread_reference=$(flow_message Code Communication 'The reset rule' 'Yes, it is ready.')
+timeline_reference=$(flow_message Direction System '' 'A word in no thread.')
+ordinary_reference=$(flow_message Code Communication 'The reset rule' 'Ship it.')
+second_incoming_reference=$(flow_message Code Communication 'A second thing' 'This one came through the MCP.')
+[[ $(printf '%s\n' "$thread_reference" "$timeline_reference" "$ordinary_reference" "$second_incoming_reference" | sort -u | wc -l) -eq 4 ]] \
+  || fail "different incoming messages share a reference"
 echo "=== flow.log ==="
 cat "$state/flow.log"
 diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not what the living's four words should have sent"
-echo "flow.log matches"
+echo "flow.log matches, with only short references"
+(source "${3:?the short references scenario}")
 
 # ----------------------------------------- 7b. Markdown, and a chart drawn as a picture
 # The text is Markdown; a fenced mermaid block is taken out of it, drawn by the
@@ -392,7 +406,7 @@ for _ in $(seq 1 60); do
   sleep 0.5
 done
 sleep 3 # no sixth line may follow
-printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room" "$image_id" "$c" 'The chart' 'The chart reads well.' >> "$state/expected"
+flow_message Code Communication 'The chart' 'The chart reads well.' > /dev/null
 diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not what his reply in the picture's thread should have sent"
 echo "flow.log holds the reply in the picture's thread"
 
@@ -465,7 +479,7 @@ for _ in $(seq 1 60); do
   sleep 0.5
 done
 sleep 3 # nothing more may follow
-printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room" "$root" "$w" 'The reset rule' 'Only my words count.' >> "$state/expected"
+flow_message Code Communication 'The reset rule' 'Only my words count.' > /dev/null
 diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not his one word after the outsider's"
 for id in "$o1" "$o2" "$o3"; do
   grep -qF "heard $id from @outsider:localhost, who is not the living" "$state/pair.log" \
@@ -485,8 +499,8 @@ echo "Communicate (the outsider gone) -> $answer"
 # replacements below contain no thread relation of their own. Read each
 # back as a Matrix event, then compare what Flow received, including all
 # whitespace in the new text (never the outer compatibility fallback).
-edit_and_check() { # txn original thread-root role domain original-subject new-text
-  local txn=$1 original=$2 thread_root=$3 role=$4 domain=$5 subject=$6 new_text=$7
+edit_and_check() { # txn original reference role domain original-subject new-text
+  local txn=$1 original=$2 reference=$3 role=$4 domain=$5 subject=$6 new_text=$7
   local edit_id event
   edit_id=$(send "$txn" "$(jq -nc --arg original "$original" --arg text "$new_text" \
     '{msgtype:"m.text",body:"* compatibility fallback","m.new_content":{msgtype:"m.text",body:$text},"m.relates_to":{rel_type:"m.replace",event_id:$original}}')")
@@ -496,8 +510,8 @@ edit_and_check() { # txn original thread-root role domain original-subject new-t
      .content["m.relates_to"]=={rel_type:"m.replace",event_id:$original} and
      .content["m.new_content"].body==$text and .content.body!=$text' \
     <<<"$event" > /dev/null || fail "Matrix did not retain the expected replacement: $edit_id"
-  printf 'Send.{ { %s %s } Living.{ «MatrixEdit.{ { %s %s %s } «%s» }» «%s» } }\n' \
-    "$role" "$domain" "$room" "$thread_root" "$original" "$subject" "$new_text" >> "$state/expected"
+  printf 'Send.{ { %s %s } Living.{ «MatrixMessageEdit.{ %s «%s» }» «%s» } }\n' \
+    "$role" "$domain" "$reference" "$subject" "$new_text" >> "$state/expected"
   for _ in $(seq 1 60); do
     cmp -s "$state/expected" "$state/flow.log" && break
     sleep 0.5
@@ -509,9 +523,9 @@ edit_and_check() { # txn original thread-root role domain original-subject new-t
 # The original unthreaded message ($p) was admitted to Direction System.
 # Make a recomputation of today's unthreaded route observably wrong.
 configure 'Unthreaded.Some.{ Code Communication }'
-edit_and_check e1 "$t" "$root" Code Communication 'The reset rule' \
+edit_and_check e1 "$t" "$thread_reference" Code Communication 'The reset rule' \
   $'Yes, with one change.\nPlease keep  both spaces.'
-edit_and_check e2 "$p" "$p" Direction System '' \
+edit_and_check e2 "$p" "$timeline_reference" Direction System '' \
   $'A corrected timeline message.\nIts second line stays.'
 configure 'Unthreaded.Some.{ Direction System }'
 
@@ -616,6 +630,9 @@ done
 api POST "/_matrix/client/v3/rooms/$room_three/join" "$out" '{}' > /dev/null
 [ "$(bot_messages)" = "$bot_before" ] || fail "the room of the living before gained a post"
 echo "a room of its own for the new living ($room_three), and none in the room before"
+answer=$("$package/bin/communication" "Reply.{ $thread_reference { { Code Communication } «Old room» «Do not post this.» } }")
+[[ $answer == CommunicateRefused.ThreadRoomChanged ]] || fail "old room reference answered: $answer"
+[ "$(bot_messages)" = "$bot_before" ] || fail "an old reference posted in the old room"
 sleep 6 # the hearing's first listen of the new room only learns how far it is
 lines_before=$(wc -l < "$state/flow.log")
 n1=$(api PUT "/_matrix/client/v3/rooms/$room_three/send/m.room.message/n1" "$out" \
@@ -624,7 +641,7 @@ for _ in $(seq 1 60); do
   [ "$(wc -l < "$state/flow.log")" -gt "$lines_before" ] && break
   sleep 0.5
 done
-printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room_three" "$new_root" "$n1" 'A new living' 'Yes, I am.' >> "$state/expected"
+flow_message Code Communication 'A new living' 'Yes, I am.' > /dev/null
 diff -u "$state/expected" "$state/flow.log" || fail "the new living's word did not reach Flow as his"
 echo "the new living's word reached Flow"
 echo "ROUND_TRIP_OK highlight_count=$highlight"
