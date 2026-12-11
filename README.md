@@ -61,5 +61,14 @@ living, driven by curl. It proves:
     edit of the original and addressed to the faculty which received the first
     version, even after the unthreaded faculty changes.
 
+13. The same MCP, started with a Tool datom named `communicate_file`, lists just
+    that tool and takes a file-posting request. The living reads back one
+    short root (subject and summary, no faculty), then text, a rendered Mermaid PNG,
+    more text, a local PNG and the
+    closing text. Each part points to that root and falls back to the previous event;
+    none adds a mention. The local image downloads byte-for-byte, and his reply to
+    the last part reaches the sender with the file's subject. A missing final image
+    refuses the whole file without adding even the root to the room.
+
 The Nexus is the flake input `communication-nexus`; the check uses its
 `packages.x86_64-linux.default`.

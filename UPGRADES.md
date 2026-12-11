@@ -1,5 +1,13 @@
 # Upgrades
 
+## 0.4.6
+
+On Communication Nexus 0.4.6 (913a68c; ip6l, jce6): the file tool posts a
+short root and interleaves Markdown, a rendered chart and a local PNG in
+one Matrix thread. The scenario checks each fallback relation, both media
+downloads, the route of a reply, and an unreadable final image refusing
+without posting any part of the file.
+
 ## 0.4.3
 
 On Communication Nexus 0.4.3 (4xv2, srz3): the scenario reads back real Matrix replacements and checks their marked Flow delivery, original recipient, original event and exact multiline replacement text.

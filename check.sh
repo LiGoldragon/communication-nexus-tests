@@ -145,7 +145,9 @@ configure 'Living.«@living:localhost»'
 configure 'Device.CommunicationNexus'
 configure "FlowProgram.«$state/flow»"
 configure 'Listening.2'
-configure 'CallTimeout.10'
+# This pair draws real charts in Chromium on the shared builder. The scenario
+# checks posted PNGs and refusals, not a ten-second rendering deadline.
+configure 'CallTimeout.60'
 configure 'Pause.1'
 configure 'Choosing.Everyone'
 configure 'Unthreaded.Some.{ Direction System }'
@@ -357,21 +359,25 @@ jq -e --arg s "$chart_subject" \
    and (.["m.mentions"] == {})' <<<"$image_event" > /dev/null \
   || fail "the picture's event is not the image the Nexus shows"
 image_id=$(jq -r .event_id <<<"$image_event")
-mxc=$(jq -r .content.url <<<"$image_event")
-media=${mxc#mxc://}
-want_size=$(jq -r .content.info.size <<<"$image_event")
-if curl -sf -H "Authorization: Bearer $liv" "$hs/_matrix/client/v1/media/download/$media" -o "$state/picture.png"; then
-  echo "downloaded $media (authenticated media)"
-elif curl -sf "$hs/_matrix/media/v3/download/$media" -o "$state/picture.png"; then
-  echo "downloaded $media (unauthenticated media)"
-else
-  fail "the picture $mxc cannot be downloaded"
-fi
-[ "$(head -c 8 "$state/picture.png" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] \
-  || fail "the downloaded picture does not begin with the PNG signature"
-[ "$(wc -c < "$state/picture.png")" -eq "$want_size" ] \
-  || fail "the downloaded picture is $(wc -c < "$state/picture.png") bytes, its info.size says $want_size"
-echo "the picture is a PNG of $want_size bytes"
+download_png() { # Matrix image event, destination
+  local mxc media want_size destination=$2
+  mxc=$(jq -er '.content.url | select(startswith("mxc://localhost/"))' <<<"$1")
+  media=${mxc#mxc://}
+  want_size=$(jq -er .content.info.size <<<"$1")
+  if curl -sf -H "Authorization: Bearer $liv" "$hs/_matrix/client/v1/media/download/$media" -o "$destination"; then
+    echo "downloaded $media (authenticated media)"
+  elif curl -sf "$hs/_matrix/media/v3/download/$media" -o "$destination"; then
+    echo "downloaded $media (unauthenticated media)"
+  else
+    fail "the picture $mxc cannot be downloaded"
+  fi
+  [ "$(head -c 8 "$destination" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] \
+    || fail "the downloaded picture does not begin with the PNG signature"
+  [ "$(wc -c < "$destination")" -eq "$want_size" ] \
+    || fail "the downloaded picture is $(wc -c < "$destination") bytes, its info.size says $want_size"
+  echo "the picture is a PNG of $want_size bytes"
+}
+download_png "$image_event" "$state/picture.png"
 
 # He replies in the picture's thread; it goes back to the same faculty and subject.
 c=$(send c1 "$(jq -nc --arg r "$image_id" '{msgtype:"m.text",body:"The chart reads well.","m.mentions":{},"m.relates_to":{rel_type:"m.thread",event_id:$r}}')")
@@ -399,6 +405,9 @@ sleep 2
 after=$(room_messages | jq -c 'map(.event_id)')
 [ "$before" = "$after" ] || fail "an event appeared in the room after the refused chart: $(jq -c -n --argjson a "$after" --argjson b "$before" '$a - $b')"
 echo "the broken chart refused, and the room is as it was ($(jq length <<<"$after") messages)"
+
+# The file is posted and read back in this room before the outsider arrives.
+(source "${2:?the file posting scenario}")
 
 # ------------------------------------------------------------ 7c. another account
 # The machine acts on the living alone (szc8). A third account, the outsider,
