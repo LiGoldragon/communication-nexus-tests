@@ -193,6 +193,7 @@ echo "root body: $body"
 [[ -n $body ]] || fail "the root $root is not in the living's timeline"
 [[ $body == *"$subject"* ]] || fail "the root's body lacks the subject"
 [[ $body == *"$text"* ]] || fail "the root's body lacks the text"
+[[ $body != *"{ Code Communication }"* ]] || fail "the root's body names the faculty"
 
 # A root posted while he is in the room pings him. This one is handed over
 # through the MCP, as a thread without a shell hands it: its texts are the
@@ -246,7 +247,8 @@ echo "living sent: thread=$t plain=$p reply=$y second-thread=$m"
 
 # Continue the original Matrix thread through both public clients. Each call
 # must return the server event, and that event must carry Matrix's canonical
-# root plus the exact event it replies to.
+# root, the exact event it answers only as the reply fallback, and its text
+# alone, with no subject or faculty heading.
 thread_request() {
   printf 'CommunicateInThread.{ { «%s» «%s» «%s» } { { Code Communication } «%s» «%s» } }' \
     "$1" "$2" "$3" "$4" "$5"
@@ -273,15 +275,20 @@ cli_event=$(thread_event "$cli_thread_event")
 jq -e --arg root "$root" --arg reply "$t" --arg sender "@bot:localhost" \
   '.sender==$sender and .content["m.relates_to"].rel_type=="m.thread" and
    .content["m.relates_to"].event_id==$root and
-   .content["m.relates_to"]["m.in_reply_to"].event_id==$reply' \
-  <<<"$cli_event" > /dev/null || fail "CLI continuation has wrong Matrix relation: $cli_event"
+   .content["m.relates_to"].is_falling_back==true and
+   .content["m.relates_to"]["m.in_reply_to"].event_id==$reply and
+   .content.body=="The CLI stayed in the thread." and
+   .content.formatted_body=="<p>The CLI stayed in the thread.</p>\n"' \
+  <<<"$cli_event" > /dev/null || fail "CLI continuation has wrong Matrix relation or body: $cli_event"
 mcp_event=$(thread_event "$mcp_thread_event")
 jq -e --arg root "$second" --arg reply "$m" --arg sender "@bot:localhost" \
   '.sender==$sender and .content["m.relates_to"].rel_type=="m.thread" and
    .content["m.relates_to"].event_id==$root and
-   .content["m.relates_to"]["m.in_reply_to"].event_id==$reply' \
-  <<<"$mcp_event" > /dev/null || fail "MCP continuation has wrong Matrix relation: $mcp_event"
-echo "CLI and MCP same-thread Matrix metadata is exact"
+   .content["m.relates_to"].is_falling_back==true and
+   .content["m.relates_to"]["m.in_reply_to"].event_id==$reply and
+   .content.body=="The MCP stayed in the thread."' \
+  <<<"$mcp_event" > /dev/null || fail "MCP continuation has wrong Matrix relation or body: $mcp_event"
+echo "CLI and MCP same-thread Matrix metadata is exact, the reply a fallback, the text alone"
 
 # ------------------------------------------------- 7. what came back through Flow
 for _ in $(seq 1 60); do
@@ -325,7 +332,7 @@ root_event=$(jq -c --arg id "$chart_root" '.[] | select(.event_id==$id)' <<<"$me
 echo "chart root: $root_event"
 jq -e '.content.format=="org.matrix.custom.html"' <<<"$root_event" > /dev/null \
   || fail "the root's format is not org.matrix.custom.html"
-jq -e '.content.formatted_body | startswith("<p><strong>The chart</strong><br />\n<code>{ Code Communication }</code></p>\n")' \
+jq -e '.content.formatted_body | startswith("<p><strong>The chart</strong></p>\n")' \
   <<<"$root_event" > /dev/null || fail "the formatted body lacks the heading: $(jq -c .content.formatted_body <<<"$root_event")"
 jq -e '.content.formatted_body | contains("<strong>bold</strong>") and contains("<em>emphasis</em>") and contains("A closing paragraph.")' \
   <<<"$root_event" > /dev/null || fail "the formatted body lacks the Markdown as HTML"

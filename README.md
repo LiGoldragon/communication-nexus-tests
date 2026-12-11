@@ -16,7 +16,8 @@ living, driven by curl. It proves:
 1. The Nexus is configured one value at a time on the meta socket; every answer is `Configured.…`.
 2. `Communicate.{ { Code Communication } «The reset rule» «…» }` answers `Communicated.<event id>`.
 3. The living is invited to the room, joins, and the root pings him
-   (`unread_notifications.highlight_count >= 1`); the root's body holds the subject and the text.
+   (`unread_notifications.highlight_count >= 1`); the root's body holds the subject and the text,
+   and does not name the faculty.
    The second root is handed over through `communication-mcp`, as a thread without a shell
    hands it: the server lists its one tool with the texts it was started with, and its call
    answers `Communicated.<event id>`.
@@ -31,8 +32,8 @@ living, driven by curl. It proves:
    in with an access token of the bot's whose entry holds no password: its root reaches the
    living as the bot's post, in a room of its own, and no log holds the token.
 
-8. The text is Markdown: a root's `formatted_body` holds the subject in bold, the faculty in code
-   and the text as HTML, and neither body holds a chart's source. Each fenced `mermaid` block is
+8. The text is Markdown: a root's `formatted_body` holds the subject in bold, then the text as
+   HTML, and neither body holds a chart's source. Each fenced `mermaid` block is
    drawn by the configured renderer (`communication-render`, Mermaid in headless Chromium) and
    shown as an `m.image` event right after the root, its media a PNG of `info.size` bytes; his
    reply in the picture's thread reaches Flow for the same faculty and subject. A chart that does
@@ -50,8 +51,10 @@ living, driven by curl. It proves:
 
 11. The Flow context identifies the room, original Matrix thread root and his individual
     event without changing his words. A reply via each of the CLI and MCP is read back
-    from the room: the sender is the machine, the relation is `m.thread`, and both the
-    canonical root and `m.in_reply_to.event_id` match the incoming event's context.
+    from the room: the sender is the machine, the relation is `m.thread`, both the
+    canonical root and `m.in_reply_to.event_id` match the incoming event's context, the
+    reply is marked `is_falling_back: true` so a client with threads draws no quote, and
+    the body is the text alone, with no heading.
 
 12. An edit to a threaded message and one to a timeline message are read back from
     the homeserver. Flow must receive each complete replacement, identified as an

@@ -25,36 +25,17 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796941140,
+        "lastModified": 1796575197,
         "narHash": "sha256-d84SgLtQrdfTATod8y3PWR0qA+ed9/qyfQmW3g+8XVM=",
-        "owner": "LiGoldragon",
-        "repo": "build-base",
-        "rev": "4c0fca6e41e478eff827784d227dba87a9bab781",
-        "type": "github"
-      },
-      "original": {
-        "owner": "LiGoldragon",
-        "repo": "build-base",
-        "type": "github"
-      }
-    },
-    "base_3": {
-      "inputs": {
-        "fenix": "fenix_3",
-        "nixpkgs": "nixpkgs_3"
-      },
-      "locked": {
-        "lastModified": 1796240000,
-        "narHash": "sha256-Tx5oEtcPoAe+GC3BZQgctPjPOfFtng57AjjWrMBsUkc=",
-        "ref": "refs/heads/txpf-stage-b-datom-0.34.0",
-        "rev": "fd2b0053f4a64f62e01aba7fb3c71ce73b6750cb",
-        "revCount": 34,
+        "ref": "refs/heads/main",
+        "rev": "a019d3d7daedec5f799fbd11ec85b432a36eb15a",
+        "revCount": 135,
         "type": "git",
         "url": "https://github.com/LiGoldragon/build-base"
       },
       "original": {
-        "ref": "refs/heads/txpf-stage-b-datom-0.34.0",
-        "rev": "fd2b0053f4a64f62e01aba7fb3c71ce73b6750cb",
+        "ref": "refs/heads/main",
+        "rev": "a019d3d7daedec5f799fbd11ec85b432a36eb15a",
         "type": "git",
         "url": "https://github.com/LiGoldragon/build-base"
       }
@@ -65,54 +46,58 @@
         "ethos": "ethos"
       },
       "locked": {
-        "lastModified": 1796960481,
-        "narHash": "sha256-JMeoU55p7C8paNi0Br28ka8XLCA5lIVaXDsF+5VDmG4=",
+        "lastModified": 1796963553,
+        "narHash": "sha256-Fa8rpAEyx7agJh9iDtjOd4e67U6cE4OeqsHWNeGEHqI=",
         "owner": "LiGoldragon",
         "repo": "communication-nexus",
-        "rev": "5e66c49548ac931ec2ad1648962320e7642fec07",
+        "rev": "9adbe579ec7b1e6d9d4f8d98751a989f57365c07",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "communication-nexus",
-        "rev": "5e66c49548ac931ec2ad1648962320e7642fec07",
+        "rev": "9adbe579ec7b1e6d9d4f8d98751a989f57365c07",
         "type": "github"
       }
     },
     "datom-codec": {
       "flake": false,
       "locked": {
-        "lastModified": 1796239404,
-        "narHash": "sha256-Kmscn29rOaSncwLAraJx3AtqemrbcobsApWPcePYzfc=",
+        "lastModified": 1796958583,
+        "narHash": "sha256-6jmmr+/FYniatGx6nkGShg0yzxNnFRLUuEcEAjAN6PY=",
         "owner": "LiGoldragon",
         "repo": "datom-codec",
-        "rev": "7175abd626a46ee2cde7a5c2bda845e444fd3110",
+        "rev": "740e59ca7f30ab6faa675537d896fb9a38f46d1c",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "datom-codec",
+        "rev": "740e59ca7f30ab6faa675537d896fb9a38f46d1c",
         "type": "github"
       }
     },
     "ethos": {
       "inputs": {
-        "base": "base_3",
+        "base": [
+          "communication-nexus",
+          "base"
+        ],
         "datom-codec": "datom-codec",
         "protos": "protos"
       },
       "locked": {
-        "lastModified": 1796332900,
-        "narHash": "sha256-4GGwrNNwBTXWi6nlUmEY8v/iaNeuVeTd9qQcRUWx9aU=",
+        "lastModified": 1796959313,
+        "narHash": "sha256-wDSfWv5PbH5tQGf6fUirUU4n/rpL5DATtHTVV6oETfg=",
         "ref": "refs/heads/main",
-        "rev": "ba3825763f6987f414cc17f6550d506f095aaa63",
-        "revCount": 187,
+        "rev": "e6081fccf52a60b8facd8f66b79f733f5e093689",
+        "revCount": 195,
         "type": "git",
         "url": "https://github.com/LiGoldragon/ethos-zero"
       },
       "original": {
         "ref": "refs/heads/main",
-        "rev": "ba3825763f6987f414cc17f6550d506f095aaa63",
+        "rev": "e6081fccf52a60b8facd8f66b79f733f5e093689",
         "type": "git",
         "url": "https://github.com/LiGoldragon/ethos-zero"
       }
@@ -162,30 +147,6 @@
         "type": "github"
       }
     },
-    "fenix_3": {
-      "inputs": {
-        "nixpkgs": [
-          "communication-nexus",
-          "ethos",
-          "base",
-          "nixpkgs"
-        ],
-        "rust-analyzer-src": "rust-analyzer-src_3"
-      },
-      "locked": {
-        "lastModified": 1794142885,
-        "narHash": "sha256-xWFSr7q8IerDAVRk4W7/CgTmi05hMy2qjZ0z3VYpOVk=",
-        "owner": "nix-community",
-        "repo": "fenix",
-        "rev": "f7d416b5073152c7f2e4de1a28d1a4330dd30a26",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "repo": "fenix",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1786599213,
@@ -216,34 +177,20 @@
         "type": "github"
       }
     },
-    "nixpkgs_3": {
-      "locked": {
-        "lastModified": 1786599213,
-        "narHash": "sha256-yNJd40f11EzXBjSByCB7IPpeFFAdeoSKKM67dGkfFoU=",
-        "owner": "LiGoldragon",
-        "repo": "nixpkgs",
-        "rev": "0e251e24a4f24e036a084b6b4b2d2491af4167f4",
-        "type": "github"
-      },
-      "original": {
-        "owner": "LiGoldragon",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
     "protos": {
       "flake": false,
       "locked": {
-        "lastModified": 1795740827,
-        "narHash": "sha256-YpN5//dNDAWnECFN1/IgSUqxSeWhop/zyrRJNQYNqQI=",
+        "lastModified": 1796958332,
+        "narHash": "sha256-wIvXqCV1c7P8sfK3Bwp0/SnItMKY+eGZRqmJatvIvzE=",
         "owner": "LiGoldragon",
         "repo": "protos",
-        "rev": "88d3cdb6a59ac7399c81a672e2c469a85e4743cb",
+        "rev": "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "protos",
+        "rev": "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3",
         "type": "github"
       }
     },
@@ -271,23 +218,6 @@
       }
     },
     "rust-analyzer-src_2": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1794096810,
-        "narHash": "sha256-dWC+YtMX+cwH3e9ndiFB77ijTsKtO5I2OxfcvUY4j3k=",
-        "owner": "rust-lang",
-        "repo": "rust-analyzer",
-        "rev": "03ae6be57aa063bb373f69eead3b8e15168a45d2",
-        "type": "github"
-      },
-      "original": {
-        "owner": "rust-lang",
-        "ref": "nightly",
-        "repo": "rust-analyzer",
-        "type": "github"
-      }
-    },
-    "rust-analyzer-src_3": {
       "flake": false,
       "locked": {
         "lastModified": 1794096810,
