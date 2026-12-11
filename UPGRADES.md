@@ -1,5 +1,12 @@
 # Upgrades
 
+## 0.7.0
+
+The synthetic tkxg scenario checks addressed short-reference inbox, direct
+stdio reply, receipt verification and independent exact Matrix readback.
+A separate stopped-checkpoint scenario exercises 0.4.7 and 0.5.1 migration,
+stale-socket restart and digest-verified restore with no shared store.
+
 ## 0.6.0
 
 The Tuwunel scenario checks short references in Flow, stable references for

@@ -85,3 +85,24 @@ endpoints, extension fields untouched in state/sync/event, and distinct
 transaction IDs for separate sends. HTTP refusals, malformed successes and
 truncated responses must give the three distinct failure answers. Neither test
 contacts production.
+
+## Direct Direction tool and restart proofs
+
+The isolated Tuwunel scenario also provisions a synthetic short-reference
+Direction inbox and calls the real stdio `communication-reference-mcp`.
+The fixture checks that Flow notification does not mark a reply, the Matrix
+send yields a short receipt, verification transitions its status, and an
+independent Matrix readback has the exact thread and immediate target. No
+production text or Matrix IDs are used.
+
+`checks.x86_64-linux.checkpoint-restore` uses stopped 0.4.7 and 0.5.1 fixture
+stores. It checks candidate migration, restart over stale sockets without
+unlink, byte-checked restoration, and readback by the original package.
+
+To exercise the same Tuwunel test through a specific Codex First binary
+already realized on the builder, override the round trip derivation with
+`DIRECTION_CODEX = "${builtins.storePath codexStorePath}/bin/codex"` in an
+impure Nix expression. The fixture uses the native `mcpServer/tool/call`
+request in a throwaway read-only, shell-free Codex home with no model turn
+or credentials. The ordinary pure gate always exercises the real stdio
+server directly.

@@ -645,3 +645,5 @@ flow_message Code Communication 'A new living' 'Yes, I am.' > /dev/null
 diff -u "$state/expected" "$state/flow.log" || fail "the new living's word did not reach Flow as his"
 echo "the new living's word reached Flow"
 echo "ROUND_TRIP_OK highlight_count=$highlight"
+# Independent stdio MCP regression against the pinned release.
+(source "${4:?reference MCP helper path}")
