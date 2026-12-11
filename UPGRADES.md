@@ -1,5 +1,11 @@
 # Upgrades
 
+## 0.4.7
+
+On Communication Nexus 0.4.7 (6bc7b67; apyz): file threads omit a complete
+leading YAML block. The room readback checks both closing delimiters and
+preserves later thematic breaks, an unclosed opener and a blank second line.
+
 ## 0.4.6
 
 On Communication Nexus 0.4.6 (913a68c; ip6l, jce6): the file tool posts a

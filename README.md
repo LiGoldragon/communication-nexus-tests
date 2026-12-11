@@ -69,6 +69,9 @@ living, driven by curl. It proves:
     none adds a mention. The local image downloads byte-for-byte, and his reply to
     the last part reaches the sender with the file's subject. A missing final image
     refuses the whole file without adding even the root to the room.
+14. A file's opening YAML front matter (closed by `---` or `...`) is not sent, even
+    if it mentions an image. A later thematic break, an unclosed opening delimiter,
+    and a first-line break followed by a blank line remain in the posted text.
 
 The Nexus is the flake input `communication-nexus`; the check uses its
 `packages.x86_64-linux.default`.

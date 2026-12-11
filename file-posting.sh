@@ -7,6 +7,11 @@ base64 -d > "$fixture/assets/pixel.png" <<'PNG'
 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMofrMKAAPfAgr3UU7YAAAAAElFTkSuQmCC
 PNG
 cat > "$fixture/sequence.md" <<'MARKDOWN'
+---
+title: Do not post these notes
+preview: '![Private preview](assets/not-a-posted-image.png)'
+---
+
 Read **the steps**.
 
 ```mermaid
@@ -15,6 +20,10 @@ flowchart LR
 ```
 
 Between the two pictures.
+
+---
+
+After the break.
 
 ![The reference pixel](assets/pixel.png)
 
@@ -47,15 +56,21 @@ post_file() {
 room_events() {
   api GET "/_matrix/client/v3/rooms/$room/messages?dir=b&limit=100" "$liv" | jq -c '.chunk | reverse'
 }
-anchor=$(room_events | jq -er 'last.event_id')
-result=$(post_file "$fixture/sequence.md") || fail "the file tool did not answer"
-answer=$(jq -er 'select(.isError!=true) | .content[] | select(.type=="text") | .text' <<<"$result") \
-  || fail "the file MCP call failed: $result"
-[[ $answer == CommunicatedFile.* ]] || fail "file tool answered: $answer"
-file_root=${answer#CommunicatedFile.}; file_root=${file_root#«}; file_root=${file_root%»}
-events=$(room_events | jq -ce --arg anchor "$anchor" '
-  (map(.event_id) | index($anchor)) as $i
-  | if $i == null then error("missing pre-post room event") else .[$i+1:] end')
+posted_events() { # all new events, beginning with the root the tool returned
+  local anchor result answer root
+  anchor=$(room_events | jq -er 'last.event_id') || return 1
+  result=$(post_file "$1") || fail "the file tool did not answer"
+  answer=$(jq -er 'select(.isError!=true) | .content[] | select(.type=="text") | .text' <<<"$result") \
+    || fail "the file MCP call failed: $result"
+  [[ $answer == CommunicatedFile.* ]] || fail "file tool answered: $answer"
+  root=${answer#CommunicatedFile.}; root=${root#«}; root=${root%»}
+  room_events | jq -ce --arg anchor "$anchor" --arg root "$root" '
+    (map(.event_id) | index($anchor)) as $i
+    | if $i == null then error("missing pre-post room event") else .[$i+1:] end
+    | if .[0].event_id==$root then . else error("returned root is not the first new event") end'
+}
+events=$(posted_events "$fixture/sequence.md")
+file_root=$(jq -r 'first.event_id' <<<"$events")
 
 jq -e --arg root "$file_root" --arg s "$file_subject" --arg summary "$summary" '
   def trim: sub("^\\s+";"") | sub("\\s+$";"");
@@ -65,7 +80,6 @@ jq -e --arg root "$file_root" --arg s "$file_subject" --arg summary "$summary" '
   . as $events
   | map(.content.msgtype)==["m.text","m.text","m.image","m.text","m.image","m.text"]
   and all(.[]; .type=="m.room.message" and .sender=="@bot:localhost")
-  and .[0].event_id==$root
   and (.[0].content | (has("m.relates_to") | not)
     and .body==($s+"\n\n"+$summary)
     and .format=="org.matrix.custom.html"
@@ -78,7 +92,7 @@ jq -e --arg root "$file_root" --arg s "$file_subject" --arg summary "$summary" '
       and .["m.relates_to"]=={rel_type:"m.thread", event_id:$root,
         is_falling_back:true, "m.in_reply_to":{event_id:$events[$i-1].event_id}})
   and (.[1] | textpart("Read **the steps**."; "<p>Read <strong>the steps</strong>.</p>"))
-  and (.[3] | textpart("Between the two pictures."; "<p>Between the two pictures.</p>"))
+  and (.[3] | textpart("Between the two pictures.\n\n---\n\nAfter the break."; "<p>Between the two pictures.</p>\n<hr />\n<p>After the break.</p>"))
   and (.[5] | textpart("That is _everything_."; "<p>That is <em>everything</em>.</p>"))
   and (.[2].content | .body==$s and (.info | .mimetype=="image/png" and .w>1 and .h>1))
   and (.[4].content | .body=="The reference pixel" and .info.mimetype=="image/png"
@@ -117,3 +131,36 @@ answer=$(jq -er '.content[] | select(.type=="text") | .text' <<<"$result")
 after=$(room_events | jq -c 'map(.event_id)')
 [[ $before == "$after" ]] || fail "the refused file changed the room timeline"
 echo "file via MCP: short root, ordered parts, both PNGs, thread reply, and no post on Unloaded"
+
+# Only a complete opening YAML block is metadata. Read both the plain and
+# formatted text back so a delimiter cannot disappear just in one view.
+single_text() { # source file, expected Markdown, expected HTML
+  local events
+  events=$(posted_events "$1") || fail "could not post $1"
+  jq -e --arg plain "$2" --arg html "$3" '
+    length==2 and .[0].content.msgtype=="m.text"
+    and (.[0].event_id as $root | .[1] | .sender=="@bot:localhost"
+      and (.content | .msgtype=="m.text" and .body==$plain
+        and .format=="org.matrix.custom.html" and (.formatted_body | rtrimstr("\n"))==$html
+        and .["m.relates_to"]=={rel_type:"m.thread",event_id:$root,
+          is_falling_back:true,"m.in_reply_to":{event_id:$root}}))' \
+    <<<"$events" > /dev/null || fail "wrong text thread for $1: $events"
+}
+
+cat > "$fixture/dotted.md" <<'MARKDOWN'
+---
+draft: omit this too
+...
+
+The dotted closer worked.
+MARKDOWN
+single_text "$fixture/dotted.md" 'The dotted closer worked.' '<p>The dotted closer worked.</p>'
+
+unclosed=$'---\nKeep this unclosed line.\n\nAnd the next paragraph.'
+printf '%s\n' "$unclosed" > "$fixture/unclosed.md"
+single_text "$fixture/unclosed.md" "$unclosed" $'<hr />\n<p>Keep this unclosed line.</p>\n<p>And the next paragraph.</p>'
+
+blank=$'---\n\nBetween ordinary breaks.\n\n---'
+printf '%s\n' "$blank" > "$fixture/blank.md"
+single_text "$fixture/blank.md" "$blank" $'<hr />\n<p>Between ordinary breaks.</p>\n<hr />'
+echo "file front matter: both closing delimiters omitted; later break, unclosed opener and blank second line preserved"
