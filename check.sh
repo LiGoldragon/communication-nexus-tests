@@ -244,18 +244,57 @@ y=$(send y1 "$(jq -nc --arg r "$root" '{msgtype:"m.text",body:"Ship it.","m.ment
 m=$(send m1 "$(jq -nc --arg r "$second" '{msgtype:"m.text",body:"This one came through the MCP.","m.mentions":{},"m.relates_to":{rel_type:"m.thread",event_id:$r}}')")
 echo "living sent: thread=$t plain=$p reply=$y second-thread=$m"
 
+# Continue the original Matrix thread through both public clients. Each call
+# must return the server event, and that event must carry Matrix's canonical
+# root plus the exact event it replies to.
+thread_request() {
+  printf 'CommunicateInThread.{ { «%s» «%s» «%s» } { { Code Communication } «%s» «%s» } }' \
+    "$1" "$2" "$3" "$4" "$5"
+}
+cli_thread_answer=$("$package/bin/communication" "$(thread_request "$room" "$root" "$t" 'CLI continuation' 'The CLI stayed in the thread.')")
+echo "CommunicateInThread (CLI) -> $cli_thread_answer"
+[[ $cli_thread_answer == CommunicatedInThread.* ]] || fail "CLI thread continuation answered: $cli_thread_answer"
+cli_thread_event=${cli_thread_answer#CommunicatedInThread.}; cli_thread_event=${cli_thread_event#«}; cli_thread_event=${cli_thread_event%»}
+mcp_thread_request=$(thread_request "$room" "$second" "$m" 'MCP continuation' 'The MCP stayed in the thread.')
+mcp_thread_calls=$(jq -nc --arg r "$mcp_thread_request" \
+  '{jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-06-18",capabilities:{},clientInfo:{name:"check",version:"0"}}},
+   {jsonrpc:"2.0",method:"notifications/initialized"},
+   {jsonrpc:"2.0",id:2,method:"tools/call",params:{name:"communicate",arguments:{request:$r}}}')
+mcp_thread_reply=$(printf '%s\n' "$mcp_thread_calls" | "$package/bin/communication-mcp" "$tool")
+echo "CommunicateInThread (MCP) -> $mcp_thread_reply"
+mcp_thread_answer=$(jq -r 'select(.id==2) | .result.content[0].text' <<<"$mcp_thread_reply")
+[[ $mcp_thread_answer == CommunicatedInThread.* ]] || fail "MCP thread continuation answered: $mcp_thread_answer"
+mcp_thread_event=${mcp_thread_answer#CommunicatedInThread.}; mcp_thread_event=${mcp_thread_event#«}; mcp_thread_event=${mcp_thread_event%»}
+thread_event() {
+  api GET "/_matrix/client/v3/rooms/$room/messages?dir=b&limit=100" "$liv" \
+    | jq -c --arg id "$1" '[.chunk[] | select(.type=="m.room.message" and .event_id==$id)][0]'
+}
+cli_event=$(thread_event "$cli_thread_event")
+jq -e --arg root "$root" --arg reply "$t" --arg sender "@bot:localhost" \
+  '.sender==$sender and .content["m.relates_to"].rel_type=="m.thread" and
+   .content["m.relates_to"].event_id==$root and
+   .content["m.relates_to"]["m.in_reply_to"].event_id==$reply' \
+  <<<"$cli_event" > /dev/null || fail "CLI continuation has wrong Matrix relation: $cli_event"
+mcp_event=$(thread_event "$mcp_thread_event")
+jq -e --arg root "$second" --arg reply "$m" --arg sender "@bot:localhost" \
+  '.sender==$sender and .content["m.relates_to"].rel_type=="m.thread" and
+   .content["m.relates_to"].event_id==$root and
+   .content["m.relates_to"]["m.in_reply_to"].event_id==$reply' \
+  <<<"$mcp_event" > /dev/null || fail "MCP continuation has wrong Matrix relation: $mcp_event"
+echo "CLI and MCP same-thread Matrix metadata is exact"
+
 # ------------------------------------------------- 7. what came back through Flow
 for _ in $(seq 1 60); do
   [ "$(wc -l < "$state/flow.log")" -ge 4 ] && break
   sleep 0.5
 done
 sleep 3 # no fifth line may follow
-cat > "$state/expected" <<'EXPECTED'
-Send.{ { Code Communication } Living.{ «The reset rule» «Yes, it is ready.» } }
-Send.{ { Direction System } Living.{ «» «A word in no thread.» } }
-Send.{ { Code Communication } Living.{ «The reset rule» «Ship it.» } }
-Send.{ { Code Communication } Living.{ «A second thing» «This one came through the MCP.» } }
-EXPECTED
+{
+  printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room" "$root" "$t" 'The reset rule' 'Yes, it is ready.'
+  printf 'Send.{ { Direction System } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room" "$p" "$p" '' 'A word in no thread.'
+  printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room" "$root" "$y" 'The reset rule' 'Ship it.'
+  printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room" "$second" "$m" 'A second thing' 'This one came through the MCP.'
+} > "$state/expected"
 echo "=== flow.log ==="
 cat "$state/flow.log"
 diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not what the living's four words should have sent"
@@ -335,7 +374,7 @@ for _ in $(seq 1 60); do
   sleep 0.5
 done
 sleep 3 # no sixth line may follow
-echo 'Send.{ { Code Communication } Living.{ «The chart» «The chart reads well.» } }' >> "$state/expected"
+printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room" "$image_id" "$c" 'The chart' 'The chart reads well.' >> "$state/expected"
 diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not what his reply in the picture's thread should have sent"
 echo "flow.log holds the reply in the picture's thread"
 
@@ -405,7 +444,7 @@ for _ in $(seq 1 60); do
   sleep 0.5
 done
 sleep 3 # nothing more may follow
-echo 'Send.{ { Code Communication } Living.{ «The reset rule» «Only my words count.» } }' >> "$state/expected"
+printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room" "$root" "$w" 'The reset rule' 'Only my words count.' >> "$state/expected"
 diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not his one word after the outsider's"
 for id in "$o1" "$o2" "$o3"; do
   grep -qF "heard $id from @outsider:localhost, who is not the living" "$state/pair.log" \
@@ -523,14 +562,14 @@ api POST "/_matrix/client/v3/rooms/$room_three/join" "$out" '{}' > /dev/null
 [ "$(bot_messages)" = "$bot_before" ] || fail "the room of the living before gained a post"
 echo "a room of its own for the new living ($room_three), and none in the room before"
 sleep 6 # the hearing's first listen of the new room only learns how far it is
-api PUT "/_matrix/client/v3/rooms/$room_three/send/m.room.message/n1" "$out" \
-  "$(jq -nc --arg r "$new_root" '{msgtype:"m.text",body:"Yes, I am.","m.mentions":{},"m.relates_to":{rel_type:"m.thread",event_id:$r}}')" > /dev/null
 lines_before=$(wc -l < "$state/flow.log")
+n1=$(api PUT "/_matrix/client/v3/rooms/$room_three/send/m.room.message/n1" "$out" \
+  "$(jq -nc --arg r "$new_root" '{msgtype:"m.text",body:"Yes, I am.","m.mentions":{},"m.relates_to":{rel_type:"m.thread",event_id:$r}}')" | jq -r .event_id)
 for _ in $(seq 1 60); do
   [ "$(wc -l < "$state/flow.log")" -gt "$lines_before" ] && break
   sleep 0.5
 done
-echo 'Send.{ { Code Communication } Living.{ «A new living» «Yes, I am.» } }' >> "$state/expected"
+printf 'Send.{ { Code Communication } Living.{ «MatrixThread.{ { %s %s %s } «%s» }» «%s» } }\n' "$room_three" "$new_root" "$n1" 'A new living' 'Yes, I am.' >> "$state/expected"
 diff -u "$state/expected" "$state/flow.log" || fail "the new living's word did not reach Flow as his"
 echo "the new living's word reached Flow"
 echo "ROUND_TRIP_OK highlight_count=$highlight"

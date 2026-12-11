@@ -48,5 +48,10 @@ living, driven by curl. It proves:
     alone, the room of the living before gains nothing, and its word in its own thread reaches
     Flow as the living's.
 
+11. The Flow context identifies the room, original Matrix thread root and his individual
+    event without changing his words. A reply via each of the CLI and MCP is read back
+    from the room: the sender is the machine, the relation is `m.thread`, and both the
+    canonical root and `m.in_reply_to.event_id` match the incoming event's context.
+
 The Nexus is the flake input `communication-nexus`; the check uses its
 `packages.x86_64-linux.default`.
