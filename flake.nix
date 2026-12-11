@@ -1,7 +1,7 @@
 {
   description = "The round trip of the Communication Nexus, proved against a throwaway Matrix homeserver.";
   inputs.base.url = "github:LiGoldragon/build-base";
-  inputs.communication-nexus.url = "github:LiGoldragon/communication-nexus/756e92209b7452521388a9c8a9e72ed8f71a67a6";
+  inputs.communication-nexus.url = "github:LiGoldragon/communication-nexus/d4504cc2544e547e14e8f508f9f47b55f92bc96b";
   outputs =
     { self, base, communication-nexus }:
     let

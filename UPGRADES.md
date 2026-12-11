@@ -1,5 +1,19 @@
 # Upgrades
 
+## 0.4.1
+
+On Communication Nexus 0.4.1 (d4504cc): the machine acts on the living alone
+(szc8). A third account, `@outsider:localhost`, invites the bot to a room of
+its own and speaks there; the bot joins nothing. Let into his room, its
+message in no thread, its thread reply, its reply and its reaction reach no
+Flow, its three messages are reported in the pair's log, and while it is
+invited or joined every Communicate is refused `Overheard` naming it, with
+nothing posted. His word after the outsider's reaches Flow alone, the witness
+that the hearing judged what came before it; once the outsider leaves, a
+Communicate posts again. Last, the living set to the outsider: a room of its
+own is opened inviting it alone, the room of the living before gains nothing,
+and its word in its own thread reaches Flow as the living's.
+
 ## 0.4.0
 
 On Communication Nexus 0.4.0 (756e922): every pair is configured

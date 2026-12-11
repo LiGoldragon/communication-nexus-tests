@@ -37,6 +37,16 @@ living, driven by curl. It proves:
    shown as an `m.image` event right after the root, its media a PNG of `info.size` bytes; his
    reply in the picture's thread reaches Flow for the same faculty and subject. A chart that does
    not draw refuses the Communicate, `CommunicateRefused.Undrawn.…`, and nothing is posted.
+9. The machine acts on the living alone. A third account, the outsider, invites the bot to a
+   room of its own and speaks there, and the bot joins nothing. Let into his room, its message
+   in no thread, its thread reply, its reply and its reaction reach no Flow, and its three
+   messages are reported in the pair's log; while it is invited or joined, each Communicate is
+   answered `CommunicateRefused.Overheard.[ Account.@outsider:localhost ]` and the bot posts
+   nothing. His word after the outsider's reaches Flow alone, and once the outsider leaves, a
+   Communicate posts again.
+10. The living is a setting: set to the outsider, the next Communicate opens a room inviting it
+    alone, the room of the living before gains nothing, and its word in its own thread reaches
+    Flow as the living's.
 
 The Nexus is the flake input `communication-nexus`; the check uses its
 `packages.x86_64-linux.default`.

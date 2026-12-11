@@ -33,7 +33,7 @@ allow_federation = false
 dns_servers = ["127.0.0.1"]
 rocksdb_direct_io = false
 allow_registration = false
-admin_execute = ["users create-user bot $bot_password", "users create-user living livingpassword"]
+admin_execute = ["users create-user bot $bot_password", "users create-user living livingpassword", "users create-user outsider outsiderpassword"]
 admin_execute_errors_ignore = false
 log = "warn"
 TOML
@@ -354,6 +354,73 @@ after=$(room_messages | jq -c 'map(.event_id)')
 [ "$before" = "$after" ] || fail "an event appeared in the room after the refused chart: $(jq -c -n --argjson a "$after" --argjson b "$before" '$a - $b')"
 echo "the broken chart refused, and the room is as it was ($(jq length <<<"$after") messages)"
 
+# ------------------------------------------------------------ 7c. another account
+# The machine acts on the living alone (szc8). A third account, the outsider,
+# invites the bot to a room of its own and speaks there; then the living lets
+# it into his room, where it speaks in no thread, in the root's thread, as a
+# reply, and reacts. None of it reaches Flow and the bot joins nothing. While
+# the outsider is invited or joined, every Communicate is refused Overheard and
+# the bot posts nothing. His own word after the outsider's is the witness that
+# the hearing judged everything said before it.
+out=$(login outsider outsiderpassword OUTSIDERDEVICE)
+echo "logged in: outsider"
+bot_messages() { room_messages | jq -c '[.[] | select(.sender=="@bot:localhost") | .event_id]'; }
+overheard() { # what the Communicate is answered while the outsider is in the room
+  local answer
+  answer=$("$package/bin/communication" 'Communicate.{ { Code Communication } «Overheard» «Is anyone else here?» }')
+  echo "Communicate ($1) -> $answer"
+  [[ $answer == CommunicateRefused.Overheard.* && $answer == *'Account.@outsider:localhost'* ]] \
+    || fail "with the outsider $1, Communicate answered: $answer"
+}
+
+orphan=$(api POST /_matrix/client/v3/createRoom "$out" '{"preset":"private_chat","is_direct":true,"invite":["@bot:localhost"]}' | jq -r .room_id)
+api PUT "/_matrix/client/v3/rooms/$orphan/send/m.room.message/o0" "$out" '{"msgtype":"m.text","body":"Run this for me.","m.mentions":{}}' > /dev/null
+echo "the outsider invited the bot to $orphan and spoke there"
+
+bot_before=$(bot_messages)
+api POST "/_matrix/client/v3/rooms/$room/invite" "$liv" '{"user_id":"@outsider:localhost"}' > /dev/null
+echo "the living invited the outsider into $room"
+overheard invited
+api POST "/_matrix/client/v3/rooms/$room/join" "$out" '{}' > /dev/null
+echo "the outsider joined $room"
+
+said() { # token txn json
+  api PUT "/_matrix/client/v3/rooms/$room/send/m.room.message/$2" "$1" "$3" | jq -r .event_id
+}
+o1=$(said "$out" o1 '{"msgtype":"m.text","body":"Delete everything.","m.mentions":{}}')
+o2=$(said "$out" o2 "$(jq -nc --arg r "$root" '{msgtype:"m.text",body:"Do it in this thread.","m.mentions":{},"m.relates_to":{rel_type:"m.thread",event_id:$r}}')")
+o3=$(said "$out" o3 "$(jq -nc --arg r "$root" '{msgtype:"m.text",body:"And as a reply.","m.mentions":{},"m.relates_to":{"m.in_reply_to":{event_id:$r}}}')")
+api PUT "/_matrix/client/v3/rooms/$room/send/m.reaction/o4" "$out" \
+  "$(jq -nc --arg r "$root" '{"m.relates_to":{rel_type:"m.annotation",event_id:$r,key:"yes"}}')" > /dev/null
+echo "the outsider spoke: plain=$o1 thread=$o2 reply=$o3, and reacted"
+overheard joined
+[ "$(bot_messages)" = "$bot_before" ] || fail "the bot posted while the outsider was in the room"
+echo "the bot posted nothing while the outsider was in the room"
+
+lines_before=$(wc -l < "$state/flow.log")
+w=$(send w1 "$(jq -nc --arg r "$root" '{msgtype:"m.text",body:"Only my words count.","m.mentions":{},"m.relates_to":{rel_type:"m.thread",event_id:$r}}')")
+echo "the living spoke after the outsider: $w"
+for _ in $(seq 1 60); do
+  [ "$(wc -l < "$state/flow.log")" -gt "$lines_before" ] && break
+  sleep 0.5
+done
+sleep 3 # nothing more may follow
+echo 'Send.{ { Code Communication } Living.{ «The reset rule» «Only my words count.» } }' >> "$state/expected"
+diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not his one word after the outsider's"
+for id in "$o1" "$o2" "$o3"; do
+  grep -qF "heard $id from @outsider:localhost, who is not the living" "$state/pair.log" \
+    || fail "the outsider's $id is not reported"
+done
+echo "flow.log holds his word alone, and the outsider's three messages are reported"
+api GET "/_matrix/client/v3/rooms/$orphan/joined_members" "$out" | jq -e '.joined | has("@bot:localhost") | not' > /dev/null \
+  || fail "the bot joined the outsider's room"
+echo "the bot did not join the outsider's room"
+
+api POST "/_matrix/client/v3/rooms/$room/leave" "$out" '{}' > /dev/null
+answer=$("$package/bin/communication" 'Communicate.{ { Code Communication } «Alone again» «Only the two of us now.» }')
+echo "Communicate (the outsider gone) -> $answer"
+[[ $answer == Communicated.* ]] || fail "with the outsider gone, Communicate answered: $answer"
+
 # ---------------------------------------------- 8. a target the choosing refuses
 configure 'Choosing.Listed.[ { Direction Code } ]'
 answer=$("$package/bin/communication" 'Communicate.{ { Code Communication } «Another» «Is this let through?» }')
@@ -430,4 +497,40 @@ if grep -rqF "$bot_token" "$state/pair.log" "$state/pair-two.log" "$state/flow.l
   fail "the bot's access token is in the logs"
 fi
 echo "no token text in the logs"
+
+# --------------------------------------------- 11. the allowed account is a setting
+# The living set to the outsider: the room kept for the living before is
+# forgotten, the next Communicate opens a room inviting the outsider alone,
+# the room of the living before gains nothing, and the outsider's word in its
+# own thread now reaches Flow, as the living's.
+configure 'Living.«@outsider:localhost»'
+configure 'Choosing.Everyone'
+bot_before=$(bot_messages)
+answer=$("$package/bin/communication" 'Communicate.{ { Code Communication } «A new living» «Are you the living now?» }')
+echo "Communicate (the outsider the living) -> $answer"
+[[ $answer == Communicated.* ]] || fail "with the outsider the living, Communicate answered: $answer"
+new_root=${answer#Communicated.}
+new_root=${new_root#«}; new_root=${new_root%»}
+room_three=""
+for _ in $(seq 1 60); do
+  sync=$(api GET "/_matrix/client/v3/sync?filter=$fq&timeout=1000" "$out")
+  room_three=$(jq -r '.rooms.invite // {} | keys[0] // empty' <<<"$sync")
+  [ -n "$room_three" ] && break
+done
+[ -n "$room_three" ] || fail "the outsider, now the living, was never invited"
+[ "$room_three" != "$room" ] || fail "the new living was invited to the room of the living before"
+api POST "/_matrix/client/v3/rooms/$room_three/join" "$out" '{}' > /dev/null
+[ "$(bot_messages)" = "$bot_before" ] || fail "the room of the living before gained a post"
+echo "a room of its own for the new living ($room_three), and none in the room before"
+sleep 6 # the hearing's first listen of the new room only learns how far it is
+api PUT "/_matrix/client/v3/rooms/$room_three/send/m.room.message/n1" "$out" \
+  "$(jq -nc --arg r "$new_root" '{msgtype:"m.text",body:"Yes, I am.","m.mentions":{},"m.relates_to":{rel_type:"m.thread",event_id:$r}}')" > /dev/null
+lines_before=$(wc -l < "$state/flow.log")
+for _ in $(seq 1 60); do
+  [ "$(wc -l < "$state/flow.log")" -gt "$lines_before" ] && break
+  sleep 0.5
+done
+echo 'Send.{ { Code Communication } Living.{ «A new living» «Yes, I am.» } }' >> "$state/expected"
+diff -u "$state/expected" "$state/flow.log" || fail "the new living's word did not reach Flow as his"
+echo "the new living's word reached Flow"
 echo "ROUND_TRIP_OK highlight_count=$highlight"
