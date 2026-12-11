@@ -149,6 +149,7 @@ configure 'CallTimeout.10'
 configure 'Pause.1'
 configure 'Choosing.Everyone'
 configure 'Unthreaded.Some.{ Direction System }'
+configure "Renderer.{ «$package/bin/communication-render» [ «{ default white 2 16 }» ] }"
 
 # ------------------------------------------------------- 4. a thread hands it over
 subject='The reset rule'
@@ -260,6 +261,99 @@ cat "$state/flow.log"
 diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not what the living's four words should have sent"
 echo "flow.log matches"
 
+# ----------------------------------------- 7b. Markdown, and a chart drawn as a picture
+# The text is Markdown; a fenced mermaid block is taken out of it, drawn by the
+# configured renderer, and shown after the root as an image of its own, itself
+# a root of the same faculty and subject.
+room_messages() { # the room's m.room.message events, oldest first, as one JSON array
+  api GET "/_matrix/client/v3/rooms/$room/messages?dir=b&limit=100" "$liv" \
+    | jq -c '[.chunk | reverse | .[] | select(.type=="m.room.message")]'
+}
+
+chart_subject='The chart'
+chart_source=$'flowchart TB\n  alpha --> beta'
+chart_text=$'A paragraph with **bold** and _emphasis_.\n\n```mermaid\n'"$chart_source"$'\n```\n\nA closing paragraph.'
+answer=$("$package/bin/communication" "Communicate.{ { Code Communication } «$chart_subject» «$chart_text» }")
+echo "Communicate (Markdown and a chart) -> $answer"
+[[ $answer == Communicated.* ]] || fail "the chart's Communicate answered: $answer"
+chart_root=${answer#Communicated.}
+chart_root=${chart_root#«}; chart_root=${chart_root%»}
+[[ -n $chart_root ]] || fail "no event id in $answer"
+
+messages=$(room_messages)
+root_event=$(jq -c --arg id "$chart_root" '.[] | select(.event_id==$id)' <<<"$messages")
+[[ -n $root_event ]] || fail "the chart's root $chart_root is not in the room"
+echo "chart root: $root_event"
+jq -e '.content.format=="org.matrix.custom.html"' <<<"$root_event" > /dev/null \
+  || fail "the root's format is not org.matrix.custom.html"
+jq -e '.content.formatted_body | startswith("<p><strong>The chart</strong><br />\n<code>{ Code Communication }</code></p>\n")' \
+  <<<"$root_event" > /dev/null || fail "the formatted body lacks the heading: $(jq -c .content.formatted_body <<<"$root_event")"
+jq -e '.content.formatted_body | contains("<strong>bold</strong>") and contains("<em>emphasis</em>") and contains("A closing paragraph.")' \
+  <<<"$root_event" > /dev/null || fail "the formatted body lacks the Markdown as HTML"
+jq -e '.content.body | contains("**bold** and _emphasis_") and contains("A closing paragraph.")' \
+  <<<"$root_event" > /dev/null || fail "the plain body is not the text as written"
+if jq -e '(.content.body, .content.formatted_body) | contains("flowchart") or contains("alpha") or contains("mermaid")' \
+  <<<"$root_event" > /dev/null; then
+  fail "the root holds the chart's source"
+fi
+echo "root: formatted, and no chart source in it"
+
+# The next machine event after the root is the picture.
+image_event=$(jq -c --arg id "$chart_root" \
+  '[.[] | select(.sender=="@bot:localhost")] as $bot
+   | ($bot | map(.event_id) | index($id)) as $i | $bot[$i + 1] // empty' <<<"$messages")
+[[ -n $image_event ]] || fail "no event follows the chart's root"
+echo "picture: $image_event"
+jq -e --arg s "$chart_subject" \
+  '.content | .msgtype=="m.image" and .body==$s and .filename==($s + ".png")
+   and (.url | startswith("mxc://localhost/")) and .info.mimetype=="image/png"
+   and (.info.w > 0) and (.info.h > 0) and (.info.size > 0)
+   and (.["m.mentions"] == {})' <<<"$image_event" > /dev/null \
+  || fail "the picture's event is not the image the Nexus shows"
+image_id=$(jq -r .event_id <<<"$image_event")
+mxc=$(jq -r .content.url <<<"$image_event")
+media=${mxc#mxc://}
+want_size=$(jq -r .content.info.size <<<"$image_event")
+if curl -sf -H "Authorization: Bearer $liv" "$hs/_matrix/client/v1/media/download/$media" -o "$state/picture.png"; then
+  echo "downloaded $media (authenticated media)"
+elif curl -sf "$hs/_matrix/media/v3/download/$media" -o "$state/picture.png"; then
+  echo "downloaded $media (unauthenticated media)"
+else
+  fail "the picture $mxc cannot be downloaded"
+fi
+[ "$(head -c 8 "$state/picture.png" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] \
+  || fail "the downloaded picture does not begin with the PNG signature"
+[ "$(wc -c < "$state/picture.png")" -eq "$want_size" ] \
+  || fail "the downloaded picture is $(wc -c < "$state/picture.png") bytes, its info.size says $want_size"
+echo "the picture is a PNG of $want_size bytes"
+
+# He replies in the picture's thread; it goes back to the same faculty and subject.
+c=$(send c1 "$(jq -nc --arg r "$image_id" '{msgtype:"m.text",body:"The chart reads well.","m.mentions":{},"m.relates_to":{rel_type:"m.thread",event_id:$r}}')")
+echo "living replied in the picture's thread: $c"
+for _ in $(seq 1 60); do
+  [ "$(wc -l < "$state/flow.log")" -ge 5 ] && break
+  sleep 0.5
+done
+sleep 3 # no sixth line may follow
+echo 'Send.{ { Code Communication } Living.{ «The chart» «The chart reads well.» } }' >> "$state/expected"
+diff -u "$state/expected" "$state/flow.log" || fail "flow.log is not what his reply in the picture's thread should have sent"
+echo "flow.log holds the reply in the picture's thread"
+
+# A chart the renderer refuses refuses the whole Communicate, and posts nothing.
+before=$(room_messages | jq -c 'map(.event_id)')
+answer=$("$package/bin/communication" "Communicate.{ { Code Communication } «A broken chart» «Before it.
+\`\`\`mermaid
+flowchart TB
+  a -->
+\`\`\`
+After it.» }")
+echo "Communicate (a broken chart) -> $answer"
+[[ $answer == CommunicateRefused.Undrawn.* ]] || fail "the broken chart's Communicate answered: $answer"
+sleep 2
+after=$(room_messages | jq -c 'map(.event_id)')
+[ "$before" = "$after" ] || fail "an event appeared in the room after the refused chart: $(jq -c -n --argjson a "$after" --argjson b "$before" '$a - $b')"
+echo "the broken chart refused, and the room is as it was ($(jq length <<<"$after") messages)"
+
 # ---------------------------------------------- 8. a target the choosing refuses
 configure 'Choosing.Listed.[ { Direction Code } ]'
 answer=$("$package/bin/communication" 'Communicate.{ { Code Communication } «Another» «Is this let through?» }')
@@ -304,7 +398,8 @@ two() { # client datom
 }
 for setting in 'Credential.AccessToken.«token»' "SecretReader.«$state/gopass»" \
   'Living.«@living:localhost»' 'Device.CommunicationNexus' "FlowProgram.«$state/flow»" \
-  'Listening.2' 'CallTimeout.10' 'Pause.1' 'Choosing.Everyone' 'Unthreaded.None'; do
+  'Listening.2' 'CallTimeout.10' 'Pause.1' 'Choosing.Everyone' 'Unthreaded.None' \
+  "Renderer.{ «$package/bin/communication-render» [ «{ default white 2 16 }» ] }"; do
   answer=$(two communication-meta "Configure.$setting")
   echo "two: Configure.$setting -> $answer"
   [[ $answer == Configured.* ]] || fail "two: Configure.$setting answered: $answer"

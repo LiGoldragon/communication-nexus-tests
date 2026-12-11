@@ -31,5 +31,12 @@ living, driven by curl. It proves:
    in with an access token of the bot's whose entry holds no password: its root reaches the
    living as the bot's post, in a room of its own, and no log holds the token.
 
+8. The text is Markdown: a root's `formatted_body` holds the subject in bold, the faculty in code
+   and the text as HTML, and neither body holds a chart's source. Each fenced `mermaid` block is
+   drawn by the configured renderer (`communication-render`, Mermaid in headless Chromium) and
+   shown as an `m.image` event right after the root, its media a PNG of `info.size` bytes; his
+   reply in the picture's thread reaches Flow for the same faculty and subject. A chart that does
+   not draw refuses the Communicate, `CommunicateRefused.Undrawn.…`, and nothing is posted.
+
 The Nexus is the flake input `communication-nexus`; the check uses its
 `packages.x86_64-linux.default`.

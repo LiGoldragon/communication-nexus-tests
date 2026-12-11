@@ -1,5 +1,15 @@
 # Upgrades
 
+## 0.4.0
+
+On Communication Nexus 0.4.0 (756e922): every pair is configured
+`Renderer.{ «<package>/bin/communication-render» [ «{ default white 2 16 }» ] }`,
+and a Communicate of Markdown with a Mermaid chart is proved: the root's
+formatted body, the chart drawn as an `m.image` event after it (its media
+downloaded and checked as a PNG of `info.size` bytes), a reply in the picture's
+thread coming back through Flow for the same faculty and subject, and a broken
+chart refused `Undrawn` with nothing posted.
+
 ## 0.3.0
 
 On Communication Nexus 0.3.0 (22a2968): the first pair is configured
