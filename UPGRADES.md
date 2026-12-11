@@ -1,5 +1,11 @@
 # Upgrades
 
+## 0.5.2
+
+The Tuwunel round trip and Matrix wire check now run against Communication
+Nexus `0d9ca9f` (fyy5). The daemon and translator use the generated
+ordinary and meta greetings. The scenarios and their fixtures are unchanged.
+
 ## 0.5.1
 
 The Matrix wire and Tuwunel round trip now run against Communication Nexus
