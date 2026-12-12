@@ -37,6 +37,18 @@ def member(user):
     return {"type": "m.room.member", "state_key": user, "content": {"membership": "join"}}
 
 
+def sync_log(owner):
+    return owner.name + "-syncs"
+
+
+def incoming_after(owner, since):
+    try:
+        payload = json.loads((owner / "incoming").read_text())
+    except FileNotFoundError:
+        return None
+    return payload if payload["batch"] != since else None
+
+
 def matrix(verb):
     request = json.load(sys.stdin)
     if verb == "whoami":
@@ -64,15 +76,15 @@ def matrix(verb):
         answer = {"event_id": "$fixture-" + str(len((ROOT / "matrix-posts").read_text().splitlines()))}
     elif verb == "sync":
         since = request.get("since")
-        record("matrix-syncs", {"since": since, "timeout": request.get("timeout_ms")})
-        if (ROOT / "block-sync").exists():
+        owner = Path(os.environ["INTAKE_FIXTURE_MATRIX_OWNER"])
+        record(sync_log(owner), {"since": since, "timeout": request.get("timeout_ms")})
+        blocked = (ROOT / "block-sync").exists()
+        if blocked:
             (ROOT / "sync-entered").touch()
             await_value(lambda: (ROOT / "release-sync").exists(), "sync release")
         time.sleep(0.04)
-        marker = ROOT / "incoming"
-        if marker.exists():
-            payload = json.loads(marker.read_text())
-            marker.unlink()
+        payload = incoming_after(owner, since)
+        if payload:
             event = {
                 "type": "m.room.message", "sender": LIVING, "event_id": payload["event_id"],
                 "content": {"msgtype": "m.text", "body": payload["words"]},
@@ -86,6 +98,8 @@ def matrix(verb):
                       "rooms": {"join": {ROOM: {"timeline": timeline}}}}
         else:
             answer = {"next_batch": since or "batch-seeded"}
+        if blocked:
+            (ROOT / "sync-completed").touch()
     else:
         raise AssertionError("unexpected Matrix verb " + verb)
     print(json.dumps({"answered": answer}))
@@ -136,16 +150,19 @@ class Fixture:
 
     def incoming(self, label, words, root=None, limited=False):
         event_id, batch = "$matrix-" + label, "batch-" + label
-        staged = self.root / "incoming-staged"
+        staged = self.matrix_owner / "incoming-staged"
         staged.write_text(json.dumps({
             "event_id": event_id, "words": words, "root": root,
             "limited": limited, "batch": batch,
         }))
-        staged.replace(self.root / "incoming")
+        staged.replace(self.matrix_owner / "incoming")
         return event_id, batch
 
+    def syncs(self):
+        return self.log(sync_log(self.matrix_owner))
+
     def wait_cursor(self, batch):
-        await_value(lambda: any(sync["since"] == batch for sync in self.log("matrix-syncs")),
+        await_value(lambda: any(sync["since"] == batch for sync in self.syncs()),
                     "committed Matrix cursor " + batch)
 
     def settings(self):
@@ -179,7 +196,12 @@ class Fixture:
         self.routes.write_text(f"{{ «{ENV}» FLOW_SOCKET «{self.main_socket}» {destination} }}\n")
         if held:
             env["COMMUNICATION_INITIAL_INTAKE"] = "Held"
-        with (self.root / (label + ".log")).open("w+") as log:
+        # The call runner puts Matrix children in their own process groups.
+        # Ending this lease keeps any old child out of its successor's fixture.
+        with tempfile.TemporaryDirectory(prefix=f"matrix-{label}-", dir=self.root) as matrix_owner, \
+                (self.root / (label + ".log")).open("w+") as log:
+            self.matrix_owner = Path(matrix_owner)
+            env["INTAKE_FIXTURE_MATRIX_OWNER"] = matrix_owner
             process = subprocess.Popen(
                 [package / "bin" / "communication-pair",
                  "{ p «" + str(self.run) + "» «" + str(self.state) + "» }"],
@@ -312,11 +334,10 @@ def drain_and_uncertainty(candidate, folder):
             assert stdout.startswith("Communicated."), stdout
         fixture.wait_status(drained, "settled held owner")
         assert len(fixture.log("matrix-posts")) == 2
-        polls = len(fixture.log("matrix-syncs"))
     with fixture.serve(candidate, "held-reopen"):
         assert drained(fixture.meta("ReadIntake"))
         assert fixture.public("after-restart") == "Unobserved.Rejected.Unadmitted"
-        assert len(fixture.log("matrix-syncs")) == polls
+        assert fixture.syncs() == []
         assert fixture.meta("ResumeIntake").startswith("IntakeResumed.")
         assert "Unposted" in fixture.public("unknown-call")
         fixture.wait_status(lambda s: bool(re.search(r"Open \[[^]]*\] \[ [^]]*PublicRequest", s)),
@@ -336,14 +357,20 @@ def predecessor_cut(candidate, predecessor, folder, gap):
         fixture.settings()
         assert fixture.public("seed").startswith("Communicated.")
         fixture.wait_cursor("batch-seeded")
-    before = len(fixture.log("matrix-syncs"))
+        (folder / "block-sync").touch()
+        await_value(lambda: (folder / "sync-entered").exists(), "predecessor's blocked Matrix call")
     with fixture.serve(candidate, "candidate"):
         status = fixture.meta("ReadIntake")
         assert "Held" in status and "AwaitingCheckpoint" in status, status
         assert fixture.meta("ResumeIntake").startswith("IntakeRefused.")
-        assert len(fixture.log("matrix-syncs")) == before
+        assert fixture.syncs() == []
         prior_id, _ = fixture.incoming("unseen-gap" if gap else "before-cut",
                                        "A message before the cut.", limited=gap)
+        # Force the old child to answer after the candidate's fixture has an event.
+        # Its answer must not change what the new owner reads at the kept cursor.
+        (folder / "block-sync").unlink()
+        (folder / "release-sync").touch()
+        await_value(lambda: (folder / "sync-completed").exists(), "old Matrix call answered")
         assert fixture.meta("QuarantinePriorIntake").startswith("PriorIntakeQuarantining.")
         if gap:
             status = fixture.wait_status(lambda s: "Held" in s and "TimelineLimited" in s,
@@ -355,7 +382,7 @@ def predecessor_cut(candidate, predecessor, folder, gap):
                 "short quarantine receipt and settled checkpoint",
             )
             assert prior_id not in status
-        sync = fixture.log("matrix-syncs")[before:]
+        sync = fixture.syncs()
         assert sync == [{"since": "batch-seeded", "timeout": 0}], sync
         assert fixture.log("flow-calls") == []
         if not gap:
