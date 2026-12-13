@@ -106,3 +106,17 @@ impure Nix expression. The fixture uses the native `mcpServer/tool/call`
 request in a throwaway read-only, shell-free Codex home with no model turn
 or credentials. The ordinary pure gate always exercises the real stdio
 server directly.
+
+For the outbound Direction surface, run the independent stdio oracle on
+the candidate package and, optionally, the exact 0.8.2 incumbent:
+
+```sh
+python3 direction-send.py "$candidate" "$(command -v bash)" "$(command -v env)" "$incumbent"
+python3 ne42-matrix-reply.py "$candidate"
+```
+
+The outbound oracle runs the packaged pair against a private Matrix event
+ledger. It checks both standalone post shapes, independent receipt reads,
+refusals, reply compatibility, shortest handles, and persistence across a
+restart. Supplying the incumbent also checks that its legacy handle still
+names the exact same event. Neither scenario contacts a live service.

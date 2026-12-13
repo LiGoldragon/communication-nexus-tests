@@ -62,12 +62,15 @@ def matrix(verb):
 
 
 class ScopeFixture(intake.Fixture):
+    matrix_script = Path(__file__).resolve()
+    tool_configuration = TOOL
+
     def __init__(self, root):
         super().__init__(root)
-        command = shlex.join((sys.executable, str(Path(__file__).resolve()), "matrix"))
+        command = shlex.join((sys.executable, str(self.matrix_script), "matrix"))
         (root / "matrix").write_text(f"#!{intake.BASH}\nexec {command} \"$@\"\n")
 
-    def tool(self, request):
+    def tool(self, request, *, package=None, configuration=None):
         def call(method, identifier=None, params=None):
             message = {"jsonrpc": "2.0", "method": method}
             if identifier is not None:
@@ -84,20 +87,29 @@ class ScopeFixture(intake.Fixture):
             call("tools/call", 3, {"name": TOOL_NAME, "arguments": {"request": request}}),
         )) + "\n"
         result = subprocess.run(
-            [self.package / "bin" / "communication-reference-mcp", TOOL],
+            [(package or self.package) / "bin" / "communication-reference-mcp",
+             configuration or self.tool_configuration],
             input=calls, text=True, capture_output=True, env=self.env, timeout=8,
         )
         assert result.returncode == 0, result.stderr
+        self.assert_private(result.stdout, result.stderr)
         responses = [json.loads(line) for line in result.stdout.splitlines()]
         assert [response["id"] for response in responses] == [1, 2, 3], responses
         assert responses[0]["result"]["protocolVersion"] == "2025-06-18", responses[0]
         [tool] = responses[1]["result"]["tools"]
         assert tool["name"] == TOOL_NAME, tool
+        schema = tool["inputSchema"]
+        assert set(schema["properties"]) == {"request"} and schema["required"] == ["request"], schema
+        assert schema["properties"]["request"]["type"] == "string", schema
+        assert schema["additionalProperties"] is False, schema
         reply = responses[2]["result"]
         [content] = reply["content"]
         assert content["type"] == "text", reply
         assert type(reply["isError"]) is bool, reply
         return content["text"], reply["isError"]
+
+    def assert_private(self, stdout, stderr):
+        pass
 
     @contextmanager
     def parked_sync(self):

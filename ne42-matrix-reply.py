@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end MatrixReply wire oracle for the packaged 0.8.2 intake pair.
+"""End-to-end MatrixReply wire oracle for the packaged intake pair.
 
 Usage: python3 ne42-matrix-reply.py /nix/store/...-communication-nexus
 
@@ -41,7 +41,7 @@ def dispatch(fixture, label, words, root, expected_faculty, subject):
     request = argv[0]
     match = re.fullmatch(
         r"Send\.\{ \{ " + re.escape(expected_faculty)
-        + r" \} Living\.\{ «MatrixReply\.\{ (m[0-9a-f]{8}) "
+        + r" \} Living\.\{ «MatrixReply\.\{ (m[0-9a-f]{8}|[0-9a-f]+) "
         + re.escape(subject)
         + r" \}» «(.+)» \} \}",
         request,
