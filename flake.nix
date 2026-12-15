@@ -7,6 +7,7 @@
   inputs.communication-nexus-083.url = "github:LiGoldragon/communication-nexus/3a6138f6865c36cad6f5adcc96b3f2660f06aa9f";
   inputs.communication-nexus-084.url = "github:LiGoldragon/communication-nexus/b0f042a550cd79d02aef60b28f82e3c41994acd7";
   inputs.communication-nexus-090.url = "github:LiGoldragon/communication-nexus/9ed35d98072975d370f50a1056e673d5ae7eb0d2";
+  inputs.communication-nexus-091.url = "github:LiGoldragon/communication-nexus/3b3eb3b437969cdeea0ca44df0e82b77bcad075d";
   outputs =
     {
       self,
@@ -17,6 +18,7 @@
       communication-nexus-083,
       communication-nexus-084,
       communication-nexus-090,
+      communication-nexus-091,
     }:
     let
       pkgs = base.lib.contexts.x86_64-linux.pkgs;
@@ -54,6 +56,15 @@
           nativeBuildInputs = [ pkgs.matrix-tuwunel pkgs.curl pkgs.jq pkgs.coreutils pkgs.gnugrep pkgs.bash ];
         } ''
           bash ${./gcsm-tuwunel.sh} ${communication-nexus-090.packages.x86_64-linux.default} ${communication-nexus-084.packages.x86_64-linux.default}
+          touch "$out"
+        '';
+      checks.x86_64-linux.rwtd-held-inbox =
+        assert communication-nexus-090.rev == "9ed35d98072975d370f50a1056e673d5ae7eb0d2";
+        assert communication-nexus-091.rev == "3b3eb3b437969cdeea0ca44df0e82b77bcad075d";
+        pkgs.runCommand "communication-rwtd-held-inbox" {
+          nativeBuildInputs = [ pkgs.matrix-tuwunel pkgs.curl pkgs.jq pkgs.coreutils pkgs.gnugrep pkgs.bash ];
+        } ''
+          bash ${./rwtd-held-inbox.sh} ${communication-nexus-091.packages.x86_64-linux.default} ${communication-nexus-090.packages.x86_64-linux.default}
           touch "$out"
         '';
     };

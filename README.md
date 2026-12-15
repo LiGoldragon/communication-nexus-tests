@@ -144,3 +144,12 @@ handles after restart. Negative readback cases skew only the packaged
 Matrix client's returned copy of a successful GET; no mutation is
 written to the homeserver. A scratch Flow responder settles the
 synthetic inbox deliveries; the fixture never contacts a live service.
+
+## Kept Inbox after a held recovery (rwtd)
+
+`checks.x86_64-linux.rwtd-held-inbox` creates a real addressed message
+in an isolated Tuwunel instance, then reopens the same Communication
+store held on an unsettled Matrix batch. The 0.9.0 scoped client
+cannot read from its original service while held, but reads the
+kept message from 0.9.1 without any change to the intake journal.
+A separate sandbox-only send confirms the posting fence stays closed.
