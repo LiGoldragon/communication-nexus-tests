@@ -4,8 +4,10 @@
   inputs.communication-nexus.url = "github:LiGoldragon/communication-nexus/92e347184d00a92d659c5c1fe3a43a706ec6e8ff";
   inputs.communication-nexus-047.url = "github:LiGoldragon/communication-nexus/6bc7b678b1303915cad61a5d10a58846ff9eaf8a";
   inputs.communication-nexus-051.url = "github:LiGoldragon/communication-nexus/7ae57d377de3e9433d7d76588c639af541efc634";
+  inputs.communication-nexus-083.url = "github:LiGoldragon/communication-nexus/3a6138f6865c36cad6f5adcc96b3f2660f06aa9f";
+  inputs.communication-nexus-084.url = "github:LiGoldragon/communication-nexus/b0f042a550cd79d02aef60b28f82e3c41994acd7";
   outputs =
-    { self, base, communication-nexus, communication-nexus-047, communication-nexus-051 }:
+    { self, base, communication-nexus, communication-nexus-047, communication-nexus-051, communication-nexus-083, communication-nexus-084 }:
     let
       pkgs = base.lib.contexts.x86_64-linux.pkgs;
       nexus = communication-nexus.packages.x86_64-linux.default;
@@ -26,5 +28,14 @@
         bash ${./check.sh} ${nexus} ${./file-posting.sh} ${./references.sh} ${./reference-mcp-regression.sh}
         touch $out
       '';
+      checks.x86_64-linux.ds89-tuwunel =
+        assert communication-nexus-083.rev == "3a6138f6865c36cad6f5adcc96b3f2660f06aa9f";
+        assert communication-nexus-084.rev == "b0f042a550cd79d02aef60b28f82e3c41994acd7";
+        pkgs.runCommand "communication-ds89-tuwunel" {
+          nativeBuildInputs = [ pkgs.matrix-tuwunel pkgs.curl pkgs.jq pkgs.coreutils pkgs.gnugrep pkgs.bash ];
+        } ''
+          bash ${./ds89-tuwunel.sh} ${communication-nexus-084.packages.x86_64-linux.default} ${communication-nexus-083.packages.x86_64-linux.default}
+          touch "$out"
+        '';
     };
 }

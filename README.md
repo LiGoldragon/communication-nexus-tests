@@ -120,3 +120,11 @@ ledger. It checks both standalone post shapes, independent receipt reads,
 refusals, reply compatibility, shortest handles, and persistence across a
 restart. Supplying the incumbent also checks that its legacy handle still
 names the exact same event. Neither scenario contacts a live service.
+# Direction thread placement (ds89)
+
+`nix build .#checks.x86_64-linux.ds89-tuwunel --no-link` runs the
+published 0.8.4 and the incumbent 0.8.3 read client against an isolated
+Tuwunel. The scoped MCP starts a brief root and adds a child; a separate
+Matrix client reads both events and checks the bodies, mentions and exact
+thread relation. The check also verifies scoped refusals without a post,
+held/restarted receipt verification, and incumbent read compatibility.
