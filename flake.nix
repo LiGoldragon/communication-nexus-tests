@@ -6,8 +6,18 @@
   inputs.communication-nexus-051.url = "github:LiGoldragon/communication-nexus/7ae57d377de3e9433d7d76588c639af541efc634";
   inputs.communication-nexus-083.url = "github:LiGoldragon/communication-nexus/3a6138f6865c36cad6f5adcc96b3f2660f06aa9f";
   inputs.communication-nexus-084.url = "github:LiGoldragon/communication-nexus/b0f042a550cd79d02aef60b28f82e3c41994acd7";
+  inputs.communication-nexus-090.url = "github:LiGoldragon/communication-nexus/9ed35d98072975d370f50a1056e673d5ae7eb0d2";
   outputs =
-    { self, base, communication-nexus, communication-nexus-047, communication-nexus-051, communication-nexus-083, communication-nexus-084 }:
+    {
+      self,
+      base,
+      communication-nexus,
+      communication-nexus-047,
+      communication-nexus-051,
+      communication-nexus-083,
+      communication-nexus-084,
+      communication-nexus-090,
+    }:
     let
       pkgs = base.lib.contexts.x86_64-linux.pkgs;
       nexus = communication-nexus.packages.x86_64-linux.default;
@@ -35,6 +45,15 @@
           nativeBuildInputs = [ pkgs.matrix-tuwunel pkgs.curl pkgs.jq pkgs.coreutils pkgs.gnugrep pkgs.bash ];
         } ''
           bash ${./ds89-tuwunel.sh} ${communication-nexus-084.packages.x86_64-linux.default} ${communication-nexus-083.packages.x86_64-linux.default}
+          touch "$out"
+        '';
+      checks.x86_64-linux.gcsm-tuwunel =
+        assert communication-nexus-084.rev == "b0f042a550cd79d02aef60b28f82e3c41994acd7";
+        assert communication-nexus-090.rev == "9ed35d98072975d370f50a1056e673d5ae7eb0d2";
+        pkgs.runCommand "communication-gcsm-tuwunel" {
+          nativeBuildInputs = [ pkgs.matrix-tuwunel pkgs.curl pkgs.jq pkgs.coreutils pkgs.gnugrep pkgs.bash ];
+        } ''
+          bash ${./gcsm-tuwunel.sh} ${communication-nexus-090.packages.x86_64-linux.default} ${communication-nexus-084.packages.x86_64-linux.default}
           touch "$out"
         '';
     };

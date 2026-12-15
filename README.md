@@ -128,3 +128,19 @@ Tuwunel. The scoped MCP starts a brief root and adds a child; a separate
 Matrix client reads both events and checks the bodies, mentions and exact
 thread relation. The check also verifies scoped refusals without a post,
 held/restarted receipt verification, and incumbent read compatibility.
+
+## Direct replies and upgraded receipts (gcsm)
+
+`checks.x86_64-linux.gcsm-tuwunel` uses the pinned 0.8.4 and 0.9.0
+packages in one fresh, isolated Tuwunel room. It creates a reply with
+0.8.4, stops the pair with intake held and settled, and opens the same
+store with 0.9.0. An independent observer reads both the historical
+fallback reply (which mentioned the living) and the candidate direct
+reply (with explicit empty mentions) from Tuwunel.
+
+The oracle checks exact root and target, unchanged thread and file
+continuations, refusal of incorrect readback, and the same receipt
+handles after restart. Negative readback cases skew only the packaged
+Matrix client's returned copy of a successful GET; no mutation is
+written to the homeserver. A scratch Flow responder settles the
+synthetic inbox deliveries; the fixture never contacts a live service.
