@@ -1,5 +1,22 @@
 # Communication Nexus tests
 
+## Matrix event-prefix references (mint)
+
+`checks.x86_64-linux.mint-tuwunel` starts the exact released 0.10.0 pair,
+creates counter handles, then opens that same stopped store with the
+released 0.11.0 pair. The test independently reads real Matrix event IDs
+and relations to prove that Inbox, reply receipts, and named threads use
+the new prefixes without losing their original links or reply state.
+It reopens the pair without replaying notices, verifies that a resident
+0.10.0 scoped MCP can read and verify 0.11.0 references, and checks that
+the new CLI and MCP reject the raw operations while the same three
+machine Signal operations still work through the 0.10.0 client. A
+disposable copy of the closed, migrated store proves 0.10.0 refuses the
+new family. Collision, case and leading-zero cases are also covered by
+the production gate.
+
+## Historical round trip
+
 The round trip of the [Communication Nexus](https://github.com/LiGoldragon/communication-nexus),
 proved by `checks.x86_64-linux.round-trip` inside the build sandbox:
 

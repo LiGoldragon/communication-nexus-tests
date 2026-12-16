@@ -9,6 +9,7 @@
   inputs.communication-nexus-090.url = "github:LiGoldragon/communication-nexus/9ed35d98072975d370f50a1056e673d5ae7eb0d2";
   inputs.communication-nexus-091.url = "github:LiGoldragon/communication-nexus/3b3eb3b437969cdeea0ca44df0e82b77bcad075d";
   inputs.communication-nexus-xizd.url = "github:LiGoldragon/communication-nexus/1ce5236e310005b175afc665bc3d156805c63c74";
+  inputs.communication-nexus-mint.url = "github:LiGoldragon/communication-nexus/6088c59baa0b71dd7dfc94eb1fb69c2cc1a5608f";
   outputs =
     {
       self,
@@ -21,12 +22,24 @@
       communication-nexus-090,
       communication-nexus-091,
       communication-nexus-xizd,
+      communication-nexus-mint,
     }:
     let
       pkgs = base.lib.contexts.x86_64-linux.pkgs;
       nexus = communication-nexus.packages.x86_64-linux.default;
     in
     {
+      checks.x86_64-linux.mint-tuwunel =
+        assert communication-nexus-xizd.rev == "1ce5236e310005b175afc665bc3d156805c63c74";
+        assert communication-nexus-mint.rev == "6088c59baa0b71dd7dfc94eb1fb69c2cc1a5608f";
+        pkgs.runCommand "communication-mint-tuwunel" {
+          nativeBuildInputs = [ pkgs.matrix-tuwunel pkgs.curl pkgs.jq pkgs.coreutils pkgs.gnugrep pkgs.bash ];
+        } ''
+          candidate=${communication-nexus-mint.packages.x86_64-linux.default}
+          incumbent=${communication-nexus-xizd.packages.x86_64-linux.default}
+          bash ${./mint-tuwunel.sh} "$candidate" "$incumbent"
+          touch "$out"
+        '';
       checks.x86_64-linux.xizd-reconciliation =
         assert communication-nexus-091.rev == "3b3eb3b437969cdeea0ca44df0e82b77bcad075d";
         assert communication-nexus-xizd.rev == "1ce5236e310005b175afc665bc3d156805c63c74";
