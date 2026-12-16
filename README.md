@@ -153,3 +153,16 @@ store held on an unsettled Matrix batch. The 0.9.0 scoped client
 cannot read from its original service while held, but reads the
 kept message from 0.9.1 without any change to the intake journal.
 A separate sandbox-only send confirms the posting fence stays closed.
+
+### Offline held MatrixBatch reconciliation
+
+`nix build '.#checks.x86_64-linux.xizd-reconciliation'` runs two
+independent, private Tuwunel rehearsals with the exact released
+0.9.1 incumbent. It interrupts a real sync before a checkpoint
+write and a real Flow delivery after a checkpoint write. In each
+rehearsal the candidate opens the orphan's sealed image, settles
+the exact batch with an atomic disposition, and starts on the
+reconciled output still Held. The test checks the unchanged seal
+and Inbox, repeat/refusal behavior, the first actual sync from
+the retained cursor on a separate resume, no old notice replay,
+unchanged reply readback, and a new post to the fixture room.

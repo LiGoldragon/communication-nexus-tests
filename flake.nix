@@ -8,6 +8,7 @@
   inputs.communication-nexus-084.url = "github:LiGoldragon/communication-nexus/b0f042a550cd79d02aef60b28f82e3c41994acd7";
   inputs.communication-nexus-090.url = "github:LiGoldragon/communication-nexus/9ed35d98072975d370f50a1056e673d5ae7eb0d2";
   inputs.communication-nexus-091.url = "github:LiGoldragon/communication-nexus/3b3eb3b437969cdeea0ca44df0e82b77bcad075d";
+  inputs.communication-nexus-xizd.url = "github:LiGoldragon/communication-nexus/1ce5236e310005b175afc665bc3d156805c63c74";
   outputs =
     {
       self,
@@ -19,12 +20,25 @@
       communication-nexus-084,
       communication-nexus-090,
       communication-nexus-091,
+      communication-nexus-xizd,
     }:
     let
       pkgs = base.lib.contexts.x86_64-linux.pkgs;
       nexus = communication-nexus.packages.x86_64-linux.default;
     in
     {
+      checks.x86_64-linux.xizd-reconciliation =
+        assert communication-nexus-091.rev == "3b3eb3b437969cdeea0ca44df0e82b77bcad075d";
+        assert communication-nexus-xizd.rev == "1ce5236e310005b175afc665bc3d156805c63c74";
+        pkgs.runCommand "communication-xizd-reconciliation" {
+          nativeBuildInputs = [ pkgs.matrix-tuwunel pkgs.curl pkgs.jq pkgs.coreutils pkgs.gnugrep pkgs.bash pkgs.b3sum ];
+        } ''
+          candidate=${communication-nexus-xizd.packages.x86_64-linux.default}
+          incumbent=${communication-nexus-091.packages.x86_64-linux.default}
+          bash ${./xizd-reconciliation.sh} "$candidate" "$incumbent" before
+          bash ${./xizd-reconciliation.sh} "$candidate" "$incumbent" after
+          touch "$out"
+        '';
       checks.x86_64-linux.checkpoint-restore = pkgs.runCommand "communication-checkpoint-restore" { nativeBuildInputs = [ pkgs.python3 ]; } ''
         bash ${./checkpoint-restore.sh} ${nexus} 0.4.7:${communication-nexus-047.packages.x86_64-linux.default} 0.5.1:${communication-nexus-051.packages.x86_64-linux.default}
         touch $out
