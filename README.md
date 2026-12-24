@@ -183,3 +183,17 @@ reconciled output still Held. The test checks the unchanged seal
 and Inbox, repeat/refusal behavior, the first actual sync from
 the retained cursor on a separate resume, no old notice replay,
 unchanged reply readback, and a new post to the fixture room.
+
+### Named public outcome unknown (0.12.0)
+
+The `public-unknown` gate uses released 0.11.0 and 0.12.0 pairs and a
+recording Matrix/Flow fixture. Two ambiguous public requests remain
+unsettled; the candidate records each by its own ID while Held. No
+request is posted again. The fixture verifies that the first resumed
+poll starts from the old cursor and that a message returned during
+orderly shutdown reaches the Inbox and Flow once. A second start
+declared Open polls without manual resume. The old pair reopens the
+original seal Held, then separately reopens the latest bytes and
+continues the cursor without repeating any delivery; the new pair
+still reads the durable unknown dispositions afterward. This gate
+does not use the live store, homeserver or credentials.
