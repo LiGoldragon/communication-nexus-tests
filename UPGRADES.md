@@ -1,4 +1,12 @@
 # Upgrades
+## 0.8.0
+
+The independent picture scenario runs the 0.13.0 matched pair and Matrix
+client against loopback with a synthetic PNG. It covers exact authenticated
+readback, a visible encrypted attachment, corruption, a streamed oversize
+attachment, missing media, an edit, and later text. It checks that Inbox and
+Flow see the same successful path or the same pathless reason, and that the
+setting and Inbox survive restart.
 
 ## 0.7.0
 
