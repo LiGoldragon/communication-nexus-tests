@@ -165,15 +165,17 @@ class Fixture:
         await_value(lambda: any(sync["since"] == batch for sync in self.syncs()),
                     "committed Matrix cursor " + batch)
 
-    def settings(self):
-        for setting in (
-            "Credential.AccessToken.fixture", f"SecretReader.«{self.root / 'secret'}»",
-            "Living.«" + LIVING + "»", "Device.fixture", f"FlowProgram.«{self.root / 'flow'}»",
+    def settings(self, shared_limit=False):
+        settings = (
+            "Credential.AccessToken.fixture", f"SecretReader.{self.root / 'secret'}",
+            "Living." + LIVING, "Device.fixture", f"FlowProgram.{self.root / 'flow'}",
             "Listening.1", "CallTimeout.10", "Pause.1", "Choosing.Everyone",
-            "Unthreaded.Some.{ Direction System }", f"MatrixClient.«{self.root / 'matrix'}»",
-            f"Renderer.{{ «{self.root / 'renderer'}» [ ] }}",
-            "OutputLimit.1048576",
-        ):
+            "Unthreaded.Some.{ Direction System }", f"MatrixClient.{self.root / 'matrix'}",
+            f"Renderer.{{ {self.root / 'renderer'} [ ] }}",
+        )
+        if not shared_limit:
+            settings += ("OutputLimit.1048576",)
+        for setting in settings:
             answer = self.meta("Configure." + setting)
             assert answer.startswith("Configured."), (setting, answer)
 
@@ -191,9 +193,9 @@ class Fixture:
     def serve(self, package, label, held=False, ingress="ShortReference"):
         self.package = package
         env = self.env.copy()
-        destination = (f"{{ {{ Direction System }} «{self.root / 'side-flow'}» "
-                       f"«{self.root / 'side.sock'}» }}" if ingress is None else ingress)
-        self.routes.write_text(f"{{ «{ENV}» FLOW_SOCKET «{self.main_socket}» {destination} }}\n")
+        destination = (f"{{ {{ Direction System }} {self.root / 'side-flow'} "
+                       f"{self.root / 'side.sock'} }}" if ingress is None else ingress)
+        self.routes.write_text(f"{{ {ENV} FLOW_SOCKET {self.main_socket} {destination} }}\n")
         if held:
             env["COMMUNICATION_INITIAL_INTAKE"] = "Held"
         # The call runner puts Matrix children in their own process groups.
@@ -204,7 +206,7 @@ class Fixture:
             env["INTAKE_FIXTURE_MATRIX_OWNER"] = matrix_owner
             process = subprocess.Popen(
                 [package / "bin" / "communication-pair",
-                 "{ p «" + str(self.run) + "» «" + str(self.state) + "» }"],
+                 f"{{ p {self.run} {self.state} }}"],
                 env=env, stdout=log, stderr=log, start_new_session=True,
             )
             try:
@@ -316,7 +318,7 @@ def drain_and_uncertainty(candidate, folder):
         await_value(lambda: (folder / "sync-entered").exists(), "admitted Matrix sync")
         with subprocess.Popen(
             [candidate / "bin" / "communication",
-             "Communicate.{ { Code Communication } «fixture» «held-call» }"],
+             "Communicate.{ { Code Communication } fixture held-call }"],
             env=fixture.env, stdout=subprocess.PIPE, text=True,
         ) as post:
             try:

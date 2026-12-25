@@ -200,8 +200,8 @@ def proof(candidate, root, picture, openssl, predecessor=None):
         write_secret(root, server)
 
         with fixture.serve(predecessor or candidate, "seed"):
-            fixture.settings()
-            assert fixture.meta(f"Configure.MatrixClient.«{candidate / 'bin' / 'communication-matrix'}»").startswith("Configured.")
+            fixture.settings(shared_limit=predecessor is None)
+            assert fixture.meta(f"Configure.MatrixClient.{candidate / 'bin' / 'communication-matrix'}").startswith("Configured.")
             posted = fixture.query(
                 "communication", f"CommunicateReferenced.{{ {{ {DIRECTION} }} fixture «private synthetic room» }}")
             assert posted.startswith("CommunicatedReferenced."), (posted, matrix.errors)
@@ -210,13 +210,14 @@ def proof(candidate, root, picture, openssl, predecessor=None):
             fixture.wait_status(base.drained, "seed settled")
             before = fixture.query("communication", INBOX)
 
+        predecessor_seal = (fixture.state / "communication.matrix").read_bytes()
         with fixture.serve(candidate, "images", held=True):
             assert fixture.query("communication", INBOX) == before
             assert fixture.meta("ReadMedia") == "MediaRead.Unset"
             assert fixture.meta("ConfigureMedia.{ relative 900 }").startswith("MediaRefused.")
             assert fixture.meta(f"ConfigureMedia.{{ «{directory}» 0 }}").startswith("MediaRefused.")
             assert fixture.meta("ConfigureMedia." + setting) == "MediaConfigured." + setting
-            assert fixture.meta("ReadMedia") == "MediaRead.Set." + setting
+            assert fixture.meta("ReadMedia") == "MediaRead.MediaStorage." + setting
             assert not directory.exists()
             matrix.deliver.set()
             assert fixture.meta("ResumeIntake").startswith("IntakeResumed.")
@@ -262,11 +263,15 @@ def proof(candidate, root, picture, openssl, predecessor=None):
             assert TOKEN not in "\n".join((root / name).read_text() for name in ("seed.log", "images.log"))
 
         if predecessor is not None:
-            with fixture.serve(predecessor, "backward", held=True):
-                assert fixture.query("communication", INBOX) == inbox
-                assert base.drained(fixture.meta("ReadIntake"))
+            # Configuration v4 is an upgrade, not a backward reader. The
+            # predecessor's closed image is the only pre-effect fallback.
+            old_seal = base.Fixture(root / "old-seal")
+            (old_seal.state / "communication.matrix").write_bytes(predecessor_seal)
+            with old_seal.serve(predecessor, "seal", held=True):
+                assert old_seal.query("communication", INBOX) == before
+                assert base.drained(old_seal.meta("ReadIntake"))
         with fixture.serve(candidate, "readback", held=True):
-            assert fixture.meta("ReadMedia") == "MediaRead.Set." + setting
+            assert fixture.meta("ReadMedia") == "MediaRead.MediaStorage." + setting
             assert fixture.query("communication", INBOX) == inbox
             assert fixture.log("flow-calls") == calls
     print("PICTURE_INGRESS_OK exact event and sender; authenticated bytes; bounded failures; edit; Inbox and Flow; persisted setting")
