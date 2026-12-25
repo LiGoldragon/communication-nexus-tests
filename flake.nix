@@ -11,7 +11,7 @@
   inputs.communication-nexus-xizd.url = "github:LiGoldragon/communication-nexus/1ce5236e310005b175afc665bc3d156805c63c74";
   inputs.communication-nexus-mint.url = "github:LiGoldragon/communication-nexus/6088c59baa0b71dd7dfc94eb1fb69c2cc1a5608f";
   inputs.communication-nexus-unknown.url = "github:LiGoldragon/communication-nexus/a4caab09d906c70c8365ca73454fc174b6a54f52";
-  inputs.communication-nexus-pictures.url = "github:LiGoldragon/communication-nexus/d58f3dd7c6403097d1c2a2fa4a74bc4d7d497b55";
+  inputs.communication-nexus-pictures.url = "github:LiGoldragon/communication-nexus/1c138df22a63e42b9826a3198e5d478a9395796e";
   outputs =
     {
       self,
@@ -34,7 +34,7 @@
     in
     {
       checks.x86_64-linux.picture-ingress =
-        assert communication-nexus-pictures.rev == "d58f3dd7c6403097d1c2a2fa4a74bc4d7d497b55";
+        assert communication-nexus-pictures.rev == "1c138df22a63e42b9826a3198e5d478a9395796e";
         pkgs.runCommand "communication-picture-ingress" { } ''
           ${pkgs.python3}/bin/python3 -B ${./.}/picture-ingress.py \
             ${communication-nexus-pictures.packages.x86_64-linux.default} \
